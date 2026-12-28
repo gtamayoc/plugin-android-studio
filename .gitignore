@@ -1,0 +1,21 @@
+.gradle/
+build/
+.idea/
+*.iml
+out/
+.kotlin/
+.intellijPlatform/
+
+# Configuración local y credenciales
+local.properties
+.env
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.crt
+
+# Planificación local
+tasks/
+.ralph-tui/

@@ -1,0 +1,65 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before you post, remove sensitive data such as IP addresses, device serial numbers, package names and local paths.
+        To report a vulnerability, use the repository's **Security** tab instead.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Include what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Dev Toolbox tool window
+        2. Click ...
+    validations:
+      required: true
+  - type: input
+    id: ide
+    attributes:
+      label: IDE version
+      description: Help → About
+      placeholder: Android Studio 2026.1.1, build AI-261.23567
+    validations:
+      required: true
+  - type: input
+    id: plugin
+    attributes:
+      label: Dev Toolbox version
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows, macOS, Linux]
+    validations:
+      required: true
+  - type: input
+    id: adb
+    attributes:
+      label: adb version
+      description: First lines of `adb version`
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: Pixel 8, Android 15, connected over Wi-Fi
+  - type: textarea
+    id: console
+    attributes:
+      label: Console output
+      description: Copy it from the Output Console in the Dev Toolbox tool window, without sensitive data.
+      render: text

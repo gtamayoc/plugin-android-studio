@@ -1,0 +1,152 @@
+# Dev Toolbox: plugin de ADB para Android Studio e IntelliJ IDEA
+
+[English](README.md) · **Español**
+
+[![Licencia: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+Dev Toolbox es un **plugin de ADB para Android Studio e IntelliJ IDEA**, de código abierto. Conecta dispositivos Android
+por Wi-Fi, controla tu app, gestiona sus permisos e instala o extrae archivos APK sin escribir comandos de `adb` ni salir
+del IDE.
+
+- [Funciones](#funciones)
+- [Requisitos](#requisitos)
+- [Instalación](#instalación)
+- [Uso](#uso)
+- [Solución de problemas](#solución-de-problemas)
+- [Compilar desde el código](#compilar-desde-el-código)
+- [Añadir un módulo](#añadir-un-módulo)
+- [Contribuir](#contribuir)
+- [Licencia](#licencia)
+
+## Funciones
+
+### Servidor ADB y depuración inalámbrica
+
+- Comprobar si el servidor ADB está activo y reiniciarlo con un clic.
+- Conectar un dispositivo por Wi-Fi o emparejarlo con un código (Android 11+).
+- Pasar un dispositivo USB a Wi-Fi automáticamente.
+- Guardar dispositivos y reconectarlos al abrir el IDE o al reiniciar el servidor.
+- Ocultar de la lista los dispositivos que no usas y restaurarlos después.
+
+### Control de la app
+
+- Iniciar, reiniciar, detener, borrar datos y desinstalar.
+- Iniciar o reiniciar la app a la espera del depurador.
+- Conceder o revocar todos los permisos en tiempo de ejecución.
+- Detectar el paquete del proyecto abierto, usar la app en primer plano o elegir una instalada.
+- Abrir la página de la app en los ajustes de Android y consultar su uso de memoria (`dumpsys meminfo`).
+- Instalar un APK desde el disco o extraer uno instalado a la carpeta del proyecto.
+
+### Control del dispositivo
+
+- Pulsar Atrás, Inicio, Recientes o Encendido, activar y desbloquear la pantalla, y escribir texto en el campo activo.
+- Activar o desactivar el Wi-Fi, los datos móviles y el modo avión.
+- Desactivar o restaurar las animaciones del sistema para agilizar las pruebas de interfaz.
+- Restablecer el tamaño y la densidad de la pantalla.
+- Guardar una captura de pantalla en la carpeta del proyecto y reiniciar el dispositivo.
+
+Los comandos se ejecutan en segundo plano, y la consola integrada muestra cada uno con su salida.
+
+## Requisitos
+
+- Android Studio o IntelliJ IDEA 2023.3 o posterior (build 233+). La compatibilidad se comprueba con JetBrains Plugin
+  Verifier en 2023.3, 2024.3 y 2026.1.
+- `adb`, incluido en las Platform-Tools del SDK de Android. El plugin usa el primero que encuentra, en este orden:
+  1. La ruta indicada en **Settings → Tools → Dev Toolbox → ADB**.
+  2. La carpeta predeterminada del SDK de Android en tu sistema operativo.
+  3. Las variables de entorno `ANDROID_HOME`, `ANDROID_SDK_ROOT` o `ANDROID_SDK`.
+  4. El `PATH` del sistema.
+
+## Instalación
+
+1. [Compila el plugin](#compilar-desde-el-código) para obtener `build/distributions/dev-toolbox-1.0.0.zip`.
+2. En el IDE, abre **Settings → Plugins**.
+3. Pulsa el engranaje ⚙ → **Install Plugin from Disk...** y elige el archivo `.zip`.
+4. Reinicia el IDE si te lo pide.
+
+## Uso
+
+La interfaz del plugin está en inglés.
+
+| Dónde | Qué ofrece |
+|---|---|
+| Ventana **Dev Toolbox**, a la derecha | Dispositivos, acciones sobre la app y consola |
+| **Tools → Dev Toolbox → ADB** | Todas las acciones, agrupadas en submenús |
+| `Ctrl+Alt+Shift+A` (`Cmd+Alt+Shift+A` en macOS) | Menú emergente con las acciones más habituales |
+| **Settings → Tools → Dev Toolbox → ADB** | Ruta de `adb`, intervalo de sondeo y dispositivos guardados |
+
+### Conectar un dispositivo por Wi-Fi
+
+**Con cable USB:** selecciona el dispositivo en la tabla y pulsa **USB → Wi-Fi**. Cuando se conecte, retira el cable.
+
+**Sin cable (Android 11+):**
+
+1. En el dispositivo, abre **Opciones para desarrolladores → Depuración inalámbrica → Vincular dispositivo con código de
+   sincronización**.
+2. En el IDE, pulsa **Connect Wi-Fi...**, abre la pestaña **Pair (Android 11+)** y escribe la dirección IP, el puerto y el
+   código.
+3. Vuelve a la pestaña **Connect & History** y conéctate con el puerto que aparece en la pantalla principal de
+   **Depuración inalámbrica**. No es el mismo que el de emparejamiento.
+
+## Solución de problemas
+
+| Problema | Qué probar |
+|---|---|
+| «ADB binary not found» | Indica la ruta en **Settings → Tools → Dev Toolbox → ADB** y pulsa **Test ADB Path**. |
+| El dispositivo no aparece | Acepta el aviso de depuración USB en el dispositivo. Si lo ocultaste, pulsa **Unhide Devices**. |
+| Falla la conexión Wi-Fi | Comprueba que el equipo y el dispositivo comparten red y que el puerto es el actual: Android lo cambia. |
+| No se detecta el paquete de la app | Escríbelo en **Target Package**, o usa **Current App** o **From Device...**. |
+| No se envía un texto | El comando `input text` de Android solo admite letras latinas sin acentos, cifras y símbolos comunes. |
+| El modo avión no cambia | El comando necesita Android 11 o posterior. |
+
+## Compilar desde el código
+
+Necesitas JDK 17.
+
+```bash
+git clone https://github.com/gtamayoc/plugin-android-studio.git
+cd plugin-android-studio
+./gradlew check buildPlugin
+```
+
+En Windows, usa `gradlew.bat check buildPlugin`. `check` ejecuta los tests y `buildPlugin` genera el paquete:
+
+```
+build/distributions/dev-toolbox-1.0.0.zip
+```
+
+Para probar el plugin en una instancia aparte del IDE, ejecuta `./gradlew runIde`. Para comprobar la compatibilidad,
+consulta [CONTRIBUTING.md](CONTRIBUTING.md#check-compatibility) (en inglés).
+
+## Añadir un módulo
+
+Dev Toolbox se organiza en módulos: cada uno añade una pestaña a la ventana. ADB es el primero.
+
+1. Crea una clase que implemente
+   [`ToolboxModule`](src/main/kotlin/io/github/gtamayoc/devtoolbox/core/ToolboxModule.kt), con `displayName` y
+   `createPanel`.
+2. Regístrala en [`plugin.xml`](src/main/resources/META-INF/plugin.xml):
+
+   ```xml
+   <extensions defaultExtensionNs="io.github.gtamayoc.devtoolbox">
+       <module implementation="tu.paquete.MiModulo"/>
+   </extensions>
+   ```
+
+3. Si tiene menú, añade su grupo dentro de `io.github.gtamayoc.devtoolbox.Menu`.
+4. Si tiene ajustes, declara una página con `parentId="io.github.gtamayoc.devtoolbox"`.
+
+`PluginXmlTest` comprueba que todas las clases citadas en `plugin.xml` existan.
+
+## Contribuir
+
+Los informes de fallos y las pull requests son bienvenidos. Lee antes [CONTRIBUTING.md](CONTRIBUTING.md) y, para informar
+de una vulnerabilidad, [SECURITY.md](SECURITY.md). Los cambios están en [CHANGELOG.md](CHANGELOG.md). Estos documentos
+están en inglés.
+
+## Licencia
+
+Distribuido bajo la [licencia MIT](LICENSE).
+
+Android y Android Studio son marcas de Google LLC. IntelliJ IDEA es una marca de JetBrains s.r.o. Este proyecto no está
+afiliado a ninguna de las dos empresas.

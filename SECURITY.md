@@ -1,0 +1,25 @@
+# Security policy
+
+## Supported versions
+
+Only the latest version receives security fixes.
+
+## Report a vulnerability
+
+Do not open a public issue. Use
+[GitHub's private vulnerability reporting](https://github.com/gtamayoc/plugin-android-studio/security/advisories/new) and
+include:
+
+- The affected version of the plugin and the IDE.
+- The steps to reproduce the problem.
+- What an attacker could achieve.
+
+This is a volunteer project, so there is no guaranteed response time. Please allow time for a fix before you publish the
+details.
+
+## What the plugin accesses
+
+- It runs the `adb` found on your computer. It does not download any executables.
+- It connects only to your local ADB server and to the devices you choose. It does not collect or send usage data.
+- It stores its settings in the IDE's `devToolboxAdb.xml` file: `adb` path, saved devices (name, IP address and port),
+  hidden devices, and the package used in each project. It does not store pairing codes.

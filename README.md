@@ -1,0 +1,146 @@
+# Dev Toolbox: ADB plugin for Android Studio and IntelliJ IDEA
+
+**English** · [Español](README.es.md)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+Dev Toolbox is an open source **ADB plugin for Android Studio and IntelliJ IDEA**. Connect Android devices over Wi-Fi,
+control your app, manage permissions and install or extract APK files without typing `adb` commands or leaving the IDE.
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Troubleshooting](#troubleshooting)
+- [Build from source](#build-from-source)
+- [Add a module](#add-a-module)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Features
+
+### ADB server and wireless debugging
+
+- See whether the ADB server is running and restart it in one click.
+- Connect to a device over Wi-Fi, or pair it with a code (Android 11+).
+- Switch a USB device to Wi-Fi automatically.
+- Save devices and reconnect them when the IDE opens or the server restarts.
+- Hide devices you do not use from the list, and restore them later.
+
+### App control
+
+- Start, restart, stop, clear data and uninstall.
+- Start or restart the app waiting for the debugger.
+- Grant or revoke all runtime permissions.
+- Detect the package of the open project, use the app in the foreground, or pick an installed one.
+- Open the app's page in Android settings and inspect its memory usage (`dumpsys meminfo`).
+- Install an APK from disk, or extract an installed APK to the project folder.
+
+### Device control
+
+- Press Back, Home, Recents or Power, wake and unlock the screen, and type text into the focused field.
+- Turn Wi-Fi, mobile data and airplane mode on or off.
+- Disable or restore system animations for faster UI testing.
+- Reset screen size and density.
+- Save a screenshot to the project folder and reboot the device.
+
+Commands run in the background, and the built-in console shows each one with its output.
+
+## Requirements
+
+- Android Studio or IntelliJ IDEA 2023.3 or later (build 233+). Compatibility is checked with JetBrains Plugin Verifier
+  against 2023.3, 2024.3 and 2026.1.
+- `adb`, included in the Android SDK Platform-Tools. The plugin uses the first one it finds, in this order:
+  1. The path set in **Settings → Tools → Dev Toolbox → ADB**.
+  2. The default Android SDK folder for your operating system.
+  3. The `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `ANDROID_SDK` environment variables.
+  4. The system `PATH`.
+
+## Installation
+
+1. [Build the plugin](#build-from-source) to get `build/distributions/dev-toolbox-1.0.0.zip`.
+2. In the IDE, open **Settings → Plugins**.
+3. Click the gear icon ⚙ → **Install Plugin from Disk...** and choose the `.zip` file.
+4. Restart the IDE if it asks you to.
+
+## Usage
+
+| Where | What it offers |
+|---|---|
+| **Dev Toolbox** tool window, on the right | Devices, app actions and console |
+| **Tools → Dev Toolbox → ADB** | All the actions, grouped in submenus |
+| `Ctrl+Alt+Shift+A` (`Cmd+Alt+Shift+A` on macOS) | Popup with the most common actions |
+| **Settings → Tools → Dev Toolbox → ADB** | `adb` path, polling interval and saved devices |
+
+### Connect a device over Wi-Fi
+
+**With a USB cable:** select the device in the table and click **USB → Wi-Fi**. When it connects, unplug the cable.
+
+**Without a cable (Android 11+):**
+
+1. On the device, open **Developer options → Wireless debugging → Pair device with pairing code**.
+2. In the IDE, click **Connect Wi-Fi...**, open the **Pair (Android 11+)** tab and enter the IP address, port and code.
+3. Go back to the **Connect & History** tab and connect using the port shown on the main **Wireless debugging** screen. It
+   is not the same as the pairing port.
+
+## Troubleshooting
+
+| Problem | What to try |
+|---|---|
+| "ADB binary not found" | Set the path in **Settings → Tools → Dev Toolbox → ADB** and click **Test ADB Path**. |
+| The device does not appear | Accept the USB debugging prompt on the device. If you hid it, click **Unhide Devices**. |
+| The Wi-Fi connection fails | Check that the computer and the device share a network, and that the port is the current one: Android changes it. |
+| The app package is not detected | Type it in **Target Package**, or use **Current App** or **From Device...**. |
+| Some text is not sent | Android's `input text` command only accepts unaccented Latin letters, digits and common symbols. |
+| Airplane mode does not change | The command requires Android 11 or later. |
+
+## Build from source
+
+You need JDK 17.
+
+```bash
+git clone https://github.com/gtamayoc/plugin-android-studio.git
+cd plugin-android-studio
+./gradlew check buildPlugin
+```
+
+On Windows, use `gradlew.bat check buildPlugin`. `check` runs the tests and `buildPlugin` creates the package:
+
+```
+build/distributions/dev-toolbox-1.0.0.zip
+```
+
+To try the plugin in a separate IDE instance, run `./gradlew runIde`. To check compatibility, see
+[CONTRIBUTING.md](CONTRIBUTING.md#check-compatibility).
+
+## Add a module
+
+Dev Toolbox is organized in modules: each one adds a tab to the tool window. ADB is the first.
+
+1. Create a class that implements
+   [`ToolboxModule`](src/main/kotlin/io/github/gtamayoc/devtoolbox/core/ToolboxModule.kt), with `displayName` and
+   `createPanel`.
+2. Register it in [`plugin.xml`](src/main/resources/META-INF/plugin.xml):
+
+   ```xml
+   <extensions defaultExtensionNs="io.github.gtamayoc.devtoolbox">
+       <module implementation="your.package.MyModule"/>
+   </extensions>
+   ```
+
+3. If it has a menu, add its group to `io.github.gtamayoc.devtoolbox.Menu`.
+4. If it has settings, declare a page with `parentId="io.github.gtamayoc.devtoolbox"`.
+
+`PluginXmlTest` checks that every class named in `plugin.xml` exists.
+
+## Contributing
+
+Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you start, and
+[SECURITY.md](SECURITY.md) to report a vulnerability. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+Released under the [MIT license](LICENSE).
+
+Android and Android Studio are trademarks of Google LLC. IntelliJ IDEA is a trademark of JetBrains s.r.o. This project is
+not affiliated with either company.

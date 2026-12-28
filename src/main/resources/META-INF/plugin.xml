@@ -1,0 +1,300 @@
+<idea-plugin>
+    <id>io.github.gtamayoc.devtoolbox</id>
+    <name>Dev Toolbox</name>
+    <vendor email="101758625+gtamayoc@users.noreply.github.com"
+            url="https://github.com/gtamayoc/plugin-android-studio">gtamayoc</vendor>
+
+    <description><![CDATA[
+    <p><b>Manage ADB, Android devices and app testing without leaving Android Studio or IntelliJ IDEA.</b></p>
+    <p>Dev Toolbox adds a tool window, a <b>Tools</b> menu and a quick popup with the ADB commands Android developers
+    use every day:</p>
+    <ul>
+        <li><b>ADB server:</b> check whether it is running and restart it in one click.</li>
+        <li><b>Wireless debugging:</b> connect or pair devices over Wi-Fi (Android 11+), switch from USB to Wi-Fi and
+        reconnect saved devices automatically.</li>
+        <li><b>Apps:</b> start, restart, stop, clear data, uninstall, grant or revoke permissions and launch with the
+        debugger.</li>
+        <li><b>APK tools:</b> install an APK from disk or extract an installed one from the device.</li>
+        <li><b>Device controls:</b> hardware keys, text input, Wi-Fi, mobile data, airplane mode, animations,
+        screenshots and reboot.</li>
+    </ul>
+    <p>Every command and its output are shown in the built-in console. Requires <code>adb</code>, included in the
+    Android SDK Platform-Tools.</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <!-- Punto de extensión: cada módulo de Dev Toolbox aporta una pestaña. -->
+    <extensionPoints>
+        <extensionPoint name="module" interface="io.github.gtamayoc.devtoolbox.core.ToolboxModule" dynamic="true"/>
+    </extensionPoints>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- Settings -->
+        <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.settings.AdbSettingsState"/>
+        <applicationConfigurable parentId="tools"
+                                 id="io.github.gtamayoc.devtoolbox"
+                                 displayName="Dev Toolbox"
+                                 instance="io.github.gtamayoc.devtoolbox.core.ToolboxConfigurable"/>
+        <applicationConfigurable parentId="io.github.gtamayoc.devtoolbox"
+                                 id="io.github.gtamayoc.devtoolbox.adb"
+                                 displayName="ADB"
+                                 instance="io.github.gtamayoc.devtoolbox.adb.settings.AdbSettingsConfigurable"/>
+
+        <!-- Services -->
+        <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.service.AdbPathResolver"/>
+        <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.service.AdbCommandExecutor"/>
+        <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.service.AdbNotificationService"/>
+        <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.service.AdbServerManager"/>
+        <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.service.DeviceManagerService"/>
+        <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.service.WirelessAdbManager"/>
+        <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.service.AppActionService"/>
+        <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.service.DeviceNetworkService"/>
+        <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.service.PermissionService"/>
+        <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.service.DeviceSystemService"/>
+
+        <!-- Notifications -->
+        <notificationGroup id="Dev Toolbox" displayType="BALLOON"/>
+
+        <!-- Tool Window -->
+        <toolWindow id="Dev Toolbox"
+                    factoryClass="io.github.gtamayoc.devtoolbox.core.ToolboxToolWindowFactory"
+                    anchor="right"
+                    icon="AllIcons.Toolwindows.ToolWindowDebugger"/>
+
+        <!-- Startup Activity -->
+        <postStartupActivity implementation="io.github.gtamayoc.devtoolbox.adb.service.AdbStartupActivity"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="io.github.gtamayoc.devtoolbox">
+        <module implementation="io.github.gtamayoc.devtoolbox.adb.AdbToolboxModule"/>
+    </extensions>
+
+    <actions>
+        <!-- Menú raíz: Tools -> Dev Toolbox. Cada módulo añade su submenú aquí. -->
+        <group id="io.github.gtamayoc.devtoolbox.Menu" text="Dev Toolbox"
+               description="Multi-purpose developer tools" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </group>
+
+        <group id="io.github.gtamayoc.devtoolbox.adb.actions.Menu"
+               text="ADB"
+               description="ADB management and debugging tools"
+               popup="true">
+            <add-to-group group-id="io.github.gtamayoc.devtoolbox.Menu" anchor="last"/>
+
+            <!-- Submenu: Manage Devices -->
+            <group id="io.github.gtamayoc.devtoolbox.adb.actions.ManageDevicesGroup"
+                   text="Manage Devices"
+                   popup="true">
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.AddSavedDevice"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.AddSavedDeviceAction"
+                        text="Add Saved Wi-Fi Device..."
+                        description="Add new device to saved wireless catalog"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.DisconnectDevice"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.DisconnectDeviceAction"
+                        text="Disconnect Current Device"
+                        description="Disconnect Wi-Fi connection or hide device"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.ReconnectSavedDevicesInGroup"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.ReconnectSavedDevicesAction"
+                        text="Reconnect All Saved Devices"
+                        description="Attempt connection to all saved wireless devices"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.UnhideDevices"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.UnhideDevicesAction"
+                        text="Clear Hidden Devices"
+                        description="Restore all ignored/hidden devices to active list"/>
+            </group>
+
+            <separator/>
+
+            <action id="io.github.gtamayoc.devtoolbox.adb.actions.RestartServer"
+                    class="io.github.gtamayoc.devtoolbox.adb.actions.RestartAdbServerAction"
+                    text="Restart ADB Server"
+                    description="Kill and restart local ADB daemon"/>
+
+            <action id="io.github.gtamayoc.devtoolbox.adb.actions.ConnectWifi"
+                    class="io.github.gtamayoc.devtoolbox.adb.actions.ConnectWifiAction"
+                    text="Connect via Wi-Fi..."
+                    description="Connect or pair a wireless device over TCP/IP"/>
+
+            <action id="io.github.gtamayoc.devtoolbox.adb.actions.AutoConnectUsbWifi"
+                    class="io.github.gtamayoc.devtoolbox.adb.actions.AutoConnectUsbWifiAction"
+                    text="Switch USB to Wi-Fi (Auto)"
+                    description="Detect IP, enable TCP/IP, and connect wirelessly"/>
+
+            <action id="io.github.gtamayoc.devtoolbox.adb.actions.ReconnectSavedDevices"
+                    class="io.github.gtamayoc.devtoolbox.adb.actions.ReconnectSavedDevicesAction"
+                    text="Reconnect Saved Wi-Fi Devices"
+                    description="Reconnect all previously saved wireless devices"/>
+
+            <separator/>
+
+            <!-- Submenu: App Lifecycle & Tools -->
+            <group id="io.github.gtamayoc.devtoolbox.adb.actions.AppLifecycleGroup"
+                   text="App Lifecycle &amp; Tools"
+                   popup="true">
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.StartApp"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.StartAppAction"
+                        text="ADB Start App"
+                        description="Start the application"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.RestartApp"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.RestartAppAction"
+                        text="ADB Restart App"
+                        description="Restart the application"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.KillApp"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.KillAppAction"
+                        text="ADB Kill App"
+                        description="Force stop the application"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.ClearAppData"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.ClearAppDataAction"
+                        text="ADB Clear App Data"
+                        description="Clear app data and cache"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.ClearAppDataAndRestart"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.ClearAppDataAndRestartAction"
+                        text="ADB Clear App Data and Restart"
+                        description="Clear app data and relaunch"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.UninstallApp"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.UninstallAppAction"
+                        text="ADB Uninstall App"
+                        description="Uninstall the application"/>
+                <separator/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.InspectFocusedApp"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.InspectFocusedAppAction"
+                        text="Inspect Top Focused App"
+                        description="Show current focused window"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.OpenAppSettings"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.OpenAppSettingsAction"
+                        text="Open App in Android Settings"
+                        description="Open details page in device settings"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.AppMemoryInfo"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.AppMemoryInfoAction"
+                        text="Inspect App Memory (dumpsys meminfo)"
+                        description="Show app RAM and heap usage"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.ExtractApk"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.ExtractApkAction"
+                        text="Extract / Pull Installed APK"
+                        description="Pull APK file from device"/>
+            </group>
+
+            <!-- Submenu: App Debugging -->
+            <group id="io.github.gtamayoc.devtoolbox.adb.actions.AppDebuggingGroup"
+                   text="App Debugging"
+                   popup="true">
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.StartAppWithDebugger"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.StartAppWithDebuggerAction"
+                        text="ADB Start App With Debugger"
+                        description="Start app waiting for debugger"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.RestartAppWithDebugger"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.RestartAppWithDebuggerAction"
+                        text="ADB Restart App With Debugger"
+                        description="Restart app waiting for debugger"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.ClearDataAndRestartWithDebugger"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.ClearDataAndRestartWithDebuggerAction"
+                        text="ADB Clear App Data and Restart App With Debugger"
+                        description="Clear app data and restart waiting for debugger"/>
+            </group>
+
+            <!-- Submenu: App Permissions -->
+            <group id="io.github.gtamayoc.devtoolbox.adb.actions.AppPermissionsGroup"
+                   text="App Permissions"
+                   popup="true">
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.GrantPermissions"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.GrantPermissionsAction"
+                        text="ADB Grant Permissions"
+                        description="Grant all runtime permissions"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.RevokePermissions"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.RevokePermissionsAction"
+                        text="ADB Revoke Permissions"
+                        description="Revoke all runtime permissions"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.RevokePermissionsAndRestart"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.RevokePermissionsAndRestartAction"
+                        text="ADB Revoke Permissions and Restart"
+                        description="Revoke runtime permissions and restart app"/>
+            </group>
+
+            <!-- Submenu: Device Network -->
+            <group id="io.github.gtamayoc.devtoolbox.adb.actions.DeviceNetworkGroup"
+                   text="Device Network"
+                   popup="true">
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.EnableWifi"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.EnableWifiAction"
+                        text="ADB Enable Wi-Fi"
+                        description="Enable Wi-Fi on device"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.DisableWifi"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.DisableWifiAction"
+                        text="ADB Disable Wi-Fi"
+                        description="Disable Wi-Fi on device"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.EnableMobileData"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.EnableMobileDataAction"
+                        text="ADB Enable Mobile Data"
+                        description="Enable mobile data on device"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.DisableMobileData"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.DisableMobileDataAction"
+                        text="ADB Disable Mobile Data"
+                        description="Disable mobile data on device"/>
+                <separator/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.ToggleAirplaneMode"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.ToggleAirplaneModeAction"
+                        text="Toggle Airplane Mode"
+                        description="Toggle device airplane mode"/>
+            </group>
+
+            <!-- Submenu: Hardware & Input -->
+            <group id="io.github.gtamayoc.devtoolbox.adb.actions.HardwareKeysGroup"
+                   text="Hardware &amp; Input"
+                   popup="true">
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.KeyBack"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.KeyBackAction"
+                        text="Press Back Button"
+                        description="Send back key"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.KeyHome"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.KeyHomeAction"
+                        text="Press Home Button"
+                        description="Send home key"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.KeyAppSwitch"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.KeyAppSwitchAction"
+                        text="Press App Switch (Recents)"
+                        description="Send app switch key"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.KeyWakeUnlock"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.KeyWakeUnlockAction"
+                        text="Wake &amp; Unlock Device"
+                        description="Wake screen and dismiss lock"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.KeyPower"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.KeyPowerAction"
+                        text="Power / Screen Off/On"
+                        description="Send power key"/>
+                <separator/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.SendTextInput"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.SendTextInputAction"
+                        text="Send Text to Field..."
+                        description="Type text into active input field"/>
+                <separator/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.ToggleFastAnimations"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.ToggleFastAnimationsAction"
+                        text="Toggle Fast Animations (0x / 1x)"
+                        description="Disable animations for faster testing"/>
+                <action id="io.github.gtamayoc.devtoolbox.adb.actions.ResetScreen"
+                        class="io.github.gtamayoc.devtoolbox.adb.actions.ResetScreenAction"
+                        text="Reset Screen Density &amp; Size"
+                        description="Restore default display metrics"/>
+            </group>
+
+            <separator/>
+
+            <action id="io.github.gtamayoc.devtoolbox.adb.actions.QuickMenuInMenu"
+                    class="io.github.gtamayoc.devtoolbox.adb.actions.AdbQuickMenuAction"
+                    text="ADB Operations Popup..."
+                    description="Open quick action popup for the ADB module"/>
+        </group>
+
+        <!-- Shortcut Popup -->
+        <action id="io.github.gtamayoc.devtoolbox.adb.actions.QuickMenu"
+                class="io.github.gtamayoc.devtoolbox.adb.actions.AdbQuickMenuAction"
+                text="ADB Operations Popup..."
+                description="Open quick action popup for the ADB module">
+            <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt shift A"/>
+            <keyboard-shortcut keymap="Mac OS X" first-keystroke="meta alt shift A"/>
+            <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta alt shift A"/>
+        </action>
+    </actions>
+</idea-plugin>
