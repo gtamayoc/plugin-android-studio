@@ -41,7 +41,7 @@ GitHub redirects the old address, but update these references to `gtamayoc/plugi
 
 - `src/main/resources/META-INF/plugin.xml` (vendor URL)
 - `README.md` and `README.es.md` (badges and `git clone`)
-- `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md` and `docs/PUBLISHING.md`
+- `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/PUBLISHING.md` and `docs/PENDING.md`
 - `.github/ISSUE_TEMPLATE/config.yml`
 
 Then update your local copy, replacing `NEW-NAME`:
