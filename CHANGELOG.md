@@ -6,6 +6,11 @@ All notable changes to Dev Toolbelt are listed here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- When `adb` kept an old announcement of a device whose port had changed, the current one could be ignored, and auto-reconnect
+  failed when a project was opened. The plugin now tries every announced port, up to five.
+
 ## [1.2.3] - 2026-12-29
 
 ### Changed

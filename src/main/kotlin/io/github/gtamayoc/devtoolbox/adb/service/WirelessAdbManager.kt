@@ -101,11 +101,12 @@ class WirelessAdbManager internal constructor(private val probe: DeviceProbe, pr
         return Attempt(port, currentPort, result, REJECTED_ADVICE)
     }
 
-    /** Puerto de depuración actual: el que anuncia el dispositivo o, con [search], el que se encuentre abierto. */
+    /** Puerto de depuración actual: uno abierto que anuncie el dispositivo o, con [search], el que se encuentre. */
     private fun findPort(ip: String, closedPort: Int, search: Boolean, project: Project?): Int? {
-        val announced = announcedPort(AdbCommandExecutor.instance.executeSync(listOf("mdns", "services")).stdout, ip)
-        // `adb` puede conservar un anuncio antiguo.
-        if (announced != null && announced != closedPort && probe.check(ip, announced) == PortState.OPEN) return announced
+        val services = AdbCommandExecutor.instance.executeSync(listOf("mdns", "services")).stdout
+        // `adb` puede conservar anuncios antiguos y mostrarlos antes que el actual.
+        val announced = announcedPorts(services, ip).filter { it != closedPort }.take(MAX_ANNOUNCED_PORTS)
+        announced.firstOrNull { probe.check(ip, it) == PortState.OPEN }?.let { return it }
         if (!search) return null
 
         val message = "$ip is on the network, but port $closedPort is closed. Looking for its current debugging port. " +
@@ -291,6 +292,9 @@ class WirelessAdbManager internal constructor(private val probe: DeviceProbe, pr
         /** En Windows, `adb connect` tarda unos 21 s en rendirse. Con un límite menor no llega a decir el motivo. */
         private const val CONNECT_TIMEOUT_SECONDS = 30L
 
+        /** Cada puerto puede tardar varios segundos, y cualquier equipo de la red puede anunciar los que quiera. */
+        private const val MAX_ANNOUNCED_PORTS = 5
+
         private const val UNREACHABLE_ADVICE = "Check that the device is on, with Wi-Fi active, and on the same network " +
                 "as this computer. Its IP address may also have changed: the 'Wireless debugging' screen shows it."
         private const val DEBUGGING_OFF_ADVICE = "No debugging port was found. Turn on 'Developer options' > 'Wireless " +
@@ -316,8 +320,9 @@ class WirelessAdbManager internal constructor(private val probe: DeviceProbe, pr
             listOf("ip", "route") to ::ipFromRoutes
         )
 
-        internal fun announcedPort(services: String, ip: String): Int? =
-            ANNOUNCED.findAll(services).firstOrNull { it.groupValues[1] == ip }?.groupValues?.get(2)?.toIntOrNull()
+        internal fun announcedPorts(services: String, ip: String): List<Int> =
+            ANNOUNCED.findAll(services).filter { it.groupValues[1] == ip }
+                .mapNotNull { it.groupValues[2].toIntOrNull() }.distinct().toList()
 
         internal fun ipFromAddress(output: String): String? = ADDRESS.find(output)?.groupValues?.get(1)
 
