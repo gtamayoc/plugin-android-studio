@@ -17,6 +17,14 @@ include:
 This is a volunteer project, so there is no guaranteed response time. Please allow time for a fix before you publish the
 details.
 
+## Check a download
+
+GitHub Actions builds each release and signs a proof of its origin. To check a ZIP with [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify dev-toolbelt-1.2.0.zip --repo gtamayoc/plugin-android-studio
+```
+
 ## What the plugin accesses
 
 - It runs the `adb` found on your computer. It does not download any executables.
