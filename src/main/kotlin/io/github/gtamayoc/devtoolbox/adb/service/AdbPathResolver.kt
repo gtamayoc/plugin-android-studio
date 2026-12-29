@@ -42,7 +42,7 @@ class AdbPathResolver internal constructor(private val environment: (String) -> 
         if (custom.isNotEmpty() && reportedPath.getAndSet(custom) != custom) {
             val replacement = if (found != null) "Using $found instead." else "No other adb was found."
             AdbNotificationService.instance.showWarning(
-                "Custom ADB Path Not Valid", "$custom is not an executable file. $replacement\nChange it in Settings > Tools > Dev Toolbox > ADB."
+                "Custom ADB Path Not Valid", "$custom is not an executable file. $replacement\nChange it in Settings > Tools > Dev Toolbelt > ADB."
             )
         }
         return found

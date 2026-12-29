@@ -330,7 +330,7 @@ class AppActionService {
                     "No process found for" in result.fullOutput ->
                         notifications.showWarning(MEMORY_TITLE, "$pkg is not running on $serial.", project)
                     else -> notifications.showInfo(
-                        MEMORY_TITLE, "The memory usage of $pkg is in the Output Console of the Dev Toolbox window.", project
+                        MEMORY_TITLE, "The memory usage of $pkg is in the Output Console of the Dev Toolbelt window.", project
                     )
                 }
                 result

@@ -7,7 +7,7 @@ import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.ui.content.ContentFactory
 
-/** Ventana «Dev Toolbox»: una pestaña por cada módulo registrado en [ToolboxModule.EP_NAME]. */
+/** Ventana «Dev Toolbelt»: una pestaña por cada módulo registrado en [ToolboxModule.EP_NAME]. */
 class ToolboxToolWindowFactory : ToolWindowFactory, DumbAware {
 
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {

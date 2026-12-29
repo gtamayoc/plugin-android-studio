@@ -137,7 +137,7 @@ class AdbCommandExecutor internal constructor(
         timeoutSeconds: Long
     ): AdbCommandResult {
         if (adbPath == null) {
-            val errorMsg = "Error: ADB binary not found. Please configure the ADB path in Settings -> Tools -> Dev Toolbox -> ADB."
+            val errorMsg = "Error: ADB binary not found. Please configure the ADB path in Settings -> Tools -> Dev Toolbelt -> ADB."
             return AdbCommandResult(
                 command = shownCmd,
                 exitCode = -1,

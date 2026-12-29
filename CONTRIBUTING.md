@@ -1,4 +1,4 @@
-# Contributing to Dev Toolbox
+# Contributing to Dev Toolbelt
 
 Thank you for your interest. You can write issues and pull requests in English or Spanish.
 

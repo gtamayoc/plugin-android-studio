@@ -5,7 +5,7 @@ import com.intellij.openapi.project.Project
 import javax.swing.JComponent
 
 /**
- * Módulo de Dev Toolbox. Cada módulo aporta una pestaña en la ventana «Dev Toolbox».
+ * Módulo de Dev Toolbelt. Cada módulo aporta una pestaña en la ventana «Dev Toolbelt».
  *
  * Se registra en plugin.xml con `<module implementation="..."/>` dentro del punto de extensión [EP_NAME].
  * Sus menús y su página de ajustes se declaran también en plugin.xml, bajo `io.github.gtamayoc.devtoolbox.Menu`

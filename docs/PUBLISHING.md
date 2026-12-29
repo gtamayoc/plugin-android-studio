@@ -39,7 +39,7 @@ Replace `1.2.0` with the new version. The branches are explained in [CONTRIBUTIN
    ```bash
    git switch main
    git merge --no-ff release/1.2.0
-   git tag -a v1.2.0 -m "Dev Toolbox 1.2.0"
+   git tag -a v1.2.0 -m "Dev Toolbelt 1.2.0"
    git switch develop
    git merge --no-ff main
    git branch -d release/1.2.0
@@ -47,10 +47,10 @@ Replace `1.2.0` with the new version. The branches are explained in [CONTRIBUTIN
    ```
 
 6. On `main`, run `./gradlew buildPlugin`. On GitHub, open **Releases → Draft a new release**, choose the `v1.2.0` tag, paste
-   the changelog section and attach `build/distributions/dev-toolbox-1.2.0.zip`. With GitHub CLI:
+   the changelog section and attach `build/distributions/dev-toolbelt-1.2.0.zip`. With GitHub CLI:
 
    ```bash
-   gh release create v1.2.0 build/distributions/dev-toolbox-1.2.0.zip --title "Dev Toolbox 1.2.0"
+   gh release create v1.2.0 build/distributions/dev-toolbelt-1.2.0.zip --title "Dev Toolbelt 1.2.0"
    ```
 
 ## Publish on JetBrains Marketplace
