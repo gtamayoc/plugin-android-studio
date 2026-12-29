@@ -6,6 +6,16 @@ All notable changes to Dev Toolbelt are listed here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- The panel uses the borders and the divider of the IDE, and the device table takes the free space.
+
+### Fixed
+
+- In a narrow tool window, some buttons were cut off or hidden, such as **Restart Server**, **Keys** and **System**. They now
+  move to the next line.
+- Some menu entries lost the `&` of their name: "Wake & Unlock Device" was shown as "Wake  Unlock Device". They now say "and".
+
 ## [1.2.1] - 2026-12-29
 
 ### Added

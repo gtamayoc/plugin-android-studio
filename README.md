@@ -178,7 +178,8 @@ Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.m
 
 ## License
 
-Released under the [MIT license](LICENSE).
+Released under the [MIT license](LICENSE). The version on JetBrains Marketplace also has an [end user agreement](EULA.md) with
+the same terms.
 
 Android and Android Studio are trademarks of Google LLC. IntelliJ IDEA is a trademark of JetBrains s.r.o. This project is
 not affiliated with either company.
