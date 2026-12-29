@@ -1,5 +1,6 @@
 package io.github.gtamayoc.devtoolbox.adb.service
 
+import io.github.gtamayoc.devtoolbox.adb.settings.AdbSettingsState
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.project.Project
@@ -22,10 +23,13 @@ class AdbServerManager {
         return executor.executeAsync(listOf("kill-server"))
             .thenCompose { executor.executeAsync(listOf("start-server")) }
             .thenApply { result ->
-                notifications.showResult(result, TITLE, "ADB Server restarted successfully.", "Failed to start ADB server", project)
+                val pending = if (AdbSettingsState.instance.savedDevices.none { it.autoReconnect }) "" else
+                    " Saved devices with auto-reconnect will be connected in a few seconds."
+                val success = "ADB Server restarted successfully.$pending"
+                notifications.showResult(result, TITLE, success, "Failed to start ADB server", project)
                 if (result.isSuccess) {
                     DeviceManagerService.instance.refreshDevices()
-                    WirelessAdbManager.instance.reconnectAutoReconnectDevices(project)
+                    WirelessAdbManager.instance.reconnectAutoReconnectDevices(project, searchPort = true)
                 }
                 result.isSuccess
             }

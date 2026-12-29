@@ -6,6 +6,26 @@ All notable changes to Dev Toolbox are listed here. The format is based on
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-29
+
+### Added
+
+- If a device is on the network but its debugging port has changed, the plugin looks for the current port, connects to it
+  and updates the saved device. When a project is opened, it only uses the port that the device announces.
+- A failed connection tells the reason and what to check: the device is not on the network, debugging is off, or the
+  device rejects the connection. **Reconnect All Saved** and auto-reconnect say it for each device.
+
+### Changed
+
+- **Dev Toolbox** is the first entry in the **Tools** menu.
+- The empty device list explains how to make a device appear.
+
+### Fixed
+
+- Auto-reconnect did not work after **Restart Server** in Android Studio, which restarts the server again on its own and
+  closes the new connections. The plugin now waits for it.
+- Connecting to a device that did not answer was cut off after 15 seconds, before `adb` gave the reason.
+
 ## [1.1.0] - 2026-12-29
 
 ### Changed
@@ -78,6 +98,7 @@ First version.
 - The Wi-Fi pairing code is hidden in the console, history and error messages.
 - Text sent to the device is quoted, so the device shell does not interpret it.
 
-[Unreleased]: https://github.com/gtamayoc/plugin-android-studio/commits/main
-[1.1.0]: https://github.com/gtamayoc/plugin-android-studio/commits/main
-[1.0.0]: https://github.com/gtamayoc/plugin-android-studio/commits/main
+[Unreleased]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.0...develop
+[1.2.0]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/gtamayoc/plugin-android-studio/compare/dec3085...v1.1.0
+[1.0.0]: https://github.com/gtamayoc/plugin-android-studio/tree/dec3085

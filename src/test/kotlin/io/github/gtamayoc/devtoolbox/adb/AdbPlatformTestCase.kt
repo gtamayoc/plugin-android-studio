@@ -23,7 +23,10 @@ import io.github.gtamayoc.devtoolbox.adb.service.AdbCommandExecutor
 import io.github.gtamayoc.devtoolbox.adb.service.AdbProcessRunner
 import io.github.gtamayoc.devtoolbox.adb.service.AppActionService
 import io.github.gtamayoc.devtoolbox.adb.service.DeviceManagerService
+import io.github.gtamayoc.devtoolbox.adb.service.DeviceProbe
+import io.github.gtamayoc.devtoolbox.adb.service.PortState
 import io.github.gtamayoc.devtoolbox.adb.service.ProcessOutput
+import io.github.gtamayoc.devtoolbox.adb.service.WirelessAdbManager
 import io.github.gtamayoc.devtoolbox.adb.settings.AdbSettingsState
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
@@ -51,6 +54,13 @@ abstract class AdbPlatformTestCase : BasePlatformTestCase() {
     @Volatile
     internal var respond: (List<String>) -> ProcessOutput = { ProcessOutput(0) }
 
+    /** Red simulada: cómo responde cada puerto y cuál es el de depuración del dispositivo. */
+    @Volatile
+    internal var portState: (Int) -> PortState = { PortState.OPEN }
+
+    @Volatile
+    protected var debuggingPort: Int? = null
+
     override fun setUp() {
         super.setUp()
         disableRealAdb()
@@ -68,6 +78,8 @@ abstract class AdbPlatformTestCase : BasePlatformTestCase() {
         Disposer.register(testRootDisposable, devices)
         application.replaceService(DeviceManagerService::class.java, devices, testRootDisposable)
 
+        useWirelessManager(ideRestartMs = 0)
+
         val listener = object : Notifications {
             override fun notify(notification: Notification) {
                 notifications += notification
@@ -84,6 +96,16 @@ abstract class AdbPlatformTestCase : BasePlatformTestCase() {
         TestDialogManager.setTestInputDialog(TestInputDialog.DEFAULT)
         AdbSettingsState.testInstance = null
         super.tearDown()
+    }
+
+    /** Usa la red simulada. [ideRestartMs] es lo que espera la reconexión automática. */
+    protected fun useWirelessManager(ideRestartMs: Long) {
+        val probe = object : DeviceProbe {
+            override fun check(ip: String, port: Int) = portState(port)
+            override fun findAdbPort(ip: String) = debuggingPort
+        }
+        ApplicationManager.getApplication()
+            .replaceService(WirelessAdbManager::class.java, WirelessAdbManager(probe, ideRestartMs), testRootDisposable)
     }
 
     /** Simula un dispositivo con las apps [installed]. [answer] recibe el comando y puede sustituir su respuesta. */

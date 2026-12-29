@@ -59,7 +59,7 @@ Commands run in the background, and the built-in console shows each one with its
 
 ## Installation
 
-1. [Build the plugin](#build-from-source) to get `build/distributions/dev-toolbox-1.1.0.zip`.
+1. Download `dev-toolbox-1.2.0.zip` from [Releases](https://github.com/gtamayoc/plugin-android-studio/releases), or [build it](#build-from-source).
 2. In the IDE, open **Settings → Plugins**.
 3. Click the gear icon ⚙ → **Install Plugin from Disk...** and choose the `.zip` file.
 4. Restart the IDE if it asks you to.
@@ -122,7 +122,9 @@ adb install-multiple base.apk split_config.en.apk
 |---|---|
 | "ADB binary not found" | Set the path in **Settings → Tools → Dev Toolbox → ADB** and click **Test ADB Path**. |
 | The device does not appear | Accept the USB debugging prompt on the device. If you hid it, click **Unhide Devices**. |
-| The Wi-Fi connection fails | Check that the computer and the device share a network, and that the port is the current one: Android changes it. |
+| "does not answer" when connecting | The device is not on the computer's network. Turn on its Wi-Fi and check its IP address. |
+| "port ... is closed" when connecting | Turn on **Wireless debugging**. If only the port changed, the plugin finds it and saves it. |
+| The device rejects the connection | Accept the prompt on its screen, or pair it again in **Pair (Android 11+)**. |
 | The app package is not detected | Type it in **Target Package**, or use **Current App** or **From Device...**. |
 | Some text is not sent | Android's `input text` command only accepts unaccented Latin letters, digits and common symbols. |
 | Airplane mode does not change | The command requires Android 9 or later. |
@@ -141,7 +143,7 @@ cd plugin-android-studio
 On Windows, use `gradlew.bat check buildPlugin`. `check` runs the tests and `buildPlugin` creates the package:
 
 ```
-build/distributions/dev-toolbox-1.1.0.zip
+build/distributions/dev-toolbox-1.2.0.zip
 ```
 
 To try the plugin in a separate IDE instance, run `./gradlew runIde`. To check compatibility, see

@@ -61,7 +61,7 @@ Los comandos se ejecutan en segundo plano, y la consola integrada muestra cada u
 
 ## Instalación
 
-1. [Compila el plugin](#compilar-desde-el-código) para obtener `build/distributions/dev-toolbox-1.1.0.zip`.
+1. Descarga `dev-toolbox-1.2.0.zip` de [Releases](https://github.com/gtamayoc/plugin-android-studio/releases) o [compílalo](#compilar-desde-el-código).
 2. En el IDE, abre **Settings → Plugins**.
 3. Pulsa el engranaje ⚙ → **Install Plugin from Disk...** y elige el archivo `.zip`.
 4. Reinicia el IDE si te lo pide.
@@ -128,7 +128,9 @@ adb install-multiple base.apk split_config.es.apk
 |---|---|
 | «ADB binary not found» | Indica la ruta en **Settings → Tools → Dev Toolbox → ADB** y pulsa **Test ADB Path**. |
 | El dispositivo no aparece | Acepta el aviso de depuración USB en el dispositivo. Si lo ocultaste, pulsa **Unhide Devices**. |
-| Falla la conexión Wi-Fi | Comprueba que el equipo y el dispositivo comparten red y que el puerto es el actual: Android lo cambia. |
+| «does not answer» al conectar | El dispositivo no está en la red del equipo. Enciende su Wi-Fi y comprueba su dirección IP. |
+| «port ... is closed» al conectar | Activa **Depuración inalámbrica**. Si solo cambió el puerto, el plugin lo busca y lo guarda. |
+| El dispositivo rechaza la conexión | Acepta el aviso en su pantalla o vuelve a emparejarlo en **Pair (Android 11+)**. |
 | No se detecta el paquete de la app | Escríbelo en **Target Package**, o usa **Current App** o **From Device...**. |
 | No se envía un texto | El comando `input text` de Android solo admite letras latinas sin acentos, cifras y símbolos comunes. |
 | El modo avión no cambia | El comando necesita Android 9 o posterior. |
@@ -147,7 +149,7 @@ cd plugin-android-studio
 En Windows, usa `gradlew.bat check buildPlugin`. `check` ejecuta los tests y `buildPlugin` genera el paquete:
 
 ```
-build/distributions/dev-toolbox-1.1.0.zip
+build/distributions/dev-toolbox-1.2.0.zip
 ```
 
 Para probar el plugin en una instancia aparte del IDE, ejecuta `./gradlew runIde`. Para comprobar la compatibilidad,
