@@ -15,6 +15,7 @@ All notable changes to Dev Toolbox are listed here. The format is based on
 
 ### Changed
 
+- **Dev Toolbox** is the first entry in the **Tools** menu.
 - The empty device list explains how to make a device appear.
 
 ### Fixed
