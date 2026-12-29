@@ -7,6 +7,7 @@ import io.github.gtamayoc.devtoolbox.adb.service.PortState
 import io.github.gtamayoc.devtoolbox.adb.service.ProcessOutput
 import io.github.gtamayoc.devtoolbox.adb.service.WirelessAdbManager
 import io.github.gtamayoc.devtoolbox.adb.ui.AdbToolsPanel
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ForkJoinPool
 
 class WirelessConnectionTest : AdbPlatformTestCase() {
@@ -233,6 +234,30 @@ class WirelessConnectionTest : AdbPlatformTestCase() {
         respond = announce(43333)
         assertFalse(await(manager.connect("192.168.1.50", 36095, project = project, remember = false)).isSuccess)
         assertTrue(state.savedDevices.isEmpty())
+    }
+
+    /** `adb` puede mostrar un anuncio antiguo antes que el actual. Al abrir un proyecto no hay búsqueda que lo compense. */
+    fun testCurrentPortIsFoundBehindAnOldAnnouncement() {
+        state.saveDevice("192.168.1.50", 36095, "Phone", autoReconnect = true)
+        portState = { if (it == 40393) PortState.OPEN else PortState.CLOSED }
+        val services = listOf(36095, 43333, 40393).joinToString("\n") { "adb-ABC-xyz\t_adb-tls-connect._tcp\t192.168.1.50:$it" }
+        respond = { args -> ProcessOutput(0, if (args.first() == "mdns") services else "connected to ${args.last()}") }
+
+        assertEquals(1, await(manager.reconnectAutoReconnectDevices(project, searchPort = false)))
+
+        assertEquals(listOf("connect", "192.168.1.50:40393"), commands().last().args)
+        assertEquals(40393, state.savedDevices.single().port)
+    }
+
+    fun testOnlyAFewAnnouncedPortsAreTried() {
+        state.saveDevice("192.168.1.50", 36095, "Phone", autoReconnect = true)
+        val tried = CopyOnWriteArrayList<Int>()
+        portState = { tried += it; PortState.CLOSED }
+        respond = { ProcessOutput(0, (40001..40100).joinToString("\n") { "adb-ABC-xyz\t_adb-tls-connect._tcp\t192.168.1.50:$it" }) }
+
+        assertEquals(0, await(manager.reconnectAutoReconnectDevices(project, searchPort = false)))
+
+        assertEquals(listOf(36095, 40001, 40002, 40003, 40004, 40005), tried.toList())
     }
 
     /** Al abrir un proyecto no se recorren los puertos de la dirección guardada: hoy puede ser de otro equipo. */
