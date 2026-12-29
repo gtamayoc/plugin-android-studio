@@ -59,23 +59,36 @@ intellijPlatform {
                 ?.filter(String::isNotEmpty)
                 .orEmpty()
 
-            // La CI usa -PverifierIde=versión para comprobar cada IDE en un trabajo distinto: ver .github/workflows/build.yml.
-            val remoteIdes = mapOf(
-                "2023.3.8" to IntelliJPlatformType.IntellijIdeaCommunity,
-                "2024.3.7.1" to IntelliJPlatformType.IntellijIdeaCommunity,
-                // Desde 2025.3 solo se publica IntelliJ IDEA unificado (IU).
-                "2026.1.5.3" to IntelliJPlatformType.IntellijIdea
+            // Código del producto y versión. Los IDE con los que se desarrolla para Android se comprueban siempre:
+            // el más antiguo compatible y el más reciente de cada uno. La CI repite esta lista, con un trabajo
+            // para cada IDE: ver .github/workflows/build.yml.
+            val androidIdes = listOf(
+                // IntelliJ IDEA. Desde 2025.3 solo se publica la edición unificada (IU).
+                "IC-2023.3.8", "IC-2024.3.7.1", "IU-2026.1.5.3", "IU-2026.3.2",
+                // Android Studio.
+                "AI-2023.3.1.20", "AI-2026.2.3.7",
+                // Rider: .NET MAUI.
+                "RD-2023.3.6", "RD-2026.3.2.1",
+                // WebStorm: React Native.
+                "WS-2023.3.8", "WS-2026.3.2"
+            )
+            // En espera, mientras el plugin sea solo para Android: se comprueban únicamente con -PverifierIde.
+            // Para activar uno, pásalo a la lista anterior y a la de la CI.
+            val standbyIdes = listOf(
+                "CL-2026.3.2.1", "DB-2026.3.2", "GO-2026.3.2", "PS-2026.3.2", "PY-2026.3.2", "RM-2026.3.2.1", "RR-2026.3.3"
             )
             val selectedIde = providers.gradleProperty("verifierIde").orNull
-            require(selectedIde == null || selectedIde in remoteIdes) {
-                "verifierIde=$selectedIde is not one of ${remoteIdes.keys}"
+            require(selectedIde == null || selectedIde in androidIdes + standbyIdes) {
+                "verifierIde=$selectedIde is not one of ${androidIdes + standbyIdes}"
             }
 
             if (localIdes.isNotEmpty()) {
                 localIdes.forEach { local(it) }
             } else {
-                remoteIdes.filterKeys { selectedIde == null || it == selectedIde }
-                    .forEach { (version, type) -> create(type, version) }
+                (selectedIde?.let(::listOf) ?: androidIdes).forEach {
+                    val (code, version) = it.split("-", limit = 2)
+                    create(IntelliJPlatformType.fromCode(code, version), version)
+                }
             }
         }
     }

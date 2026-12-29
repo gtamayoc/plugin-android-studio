@@ -91,8 +91,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The same versions as in pluginVerification, in build.gradle.kts. One job for each: together they fill the disk.
-        ide: ["2023.3.8", "2024.3.7.1", "2026.1.5.3"]
+        # The same IDEs as androidIdes, in build.gradle.kts, which also has the ones on standby.
+        # One job for each: together they fill the disk.
+        ide:
+          # IntelliJ IDEA
+          - IC-2023.3.8
+          - IC-2024.3.7.1
+          - IU-2026.1.5.3
+          - IU-2026.3.2
+          # Android Studio
+          - AI-2023.3.1.20
+          - AI-2026.2.3.7
+          # Rider
+          - RD-2023.3.6
+          - RD-2026.3.2.1
+          # WebStorm
+          - WS-2023.3.8
+          - WS-2026.3.2
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
