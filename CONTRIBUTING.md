@@ -42,6 +42,22 @@ On Windows, use `gradlew.bat`.
 - **Protect sensitive data.** The console shows every command, so hide any secret as the pairing code is hidden.
 - Update `CHANGELOG.md` and both README files when a change affects users.
 
+## Branches and commits
+
+The project follows [Gitflow](https://nvie.com/posts/a-successful-git-branching-model/):
+
+| Branch | Contents | Starts from | Merges into |
+|---|---|---|---|
+| `main` | Published versions, each with its `vX.Y.Z` tag | | |
+| `develop` | Changes for the next version | `main` | |
+| `feature/<name>` | One feature or fix | `develop` | `develop` |
+| `release/<version>` | Version number, changelog and final checks | `develop` | `main` and `develop` |
+| `hotfix/<version>` | Urgent fix for a published version | `main` | `main` and `develop` |
+
+Merge with `--no-ff`, so that the history shows each branch. Commit messages follow
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), such as `feat(adb): ...` or `fix: ...`, and explain
+why the change is needed.
+
 ## Check compatibility
 
 `verifyPlugin` runs JetBrains Plugin Verifier. By default it downloads IntelliJ IDEA 2023.3, 2024.3 and 2026.1, which need
@@ -59,6 +75,6 @@ To use IDEs that are already installed, pass their paths separated by `;` on Win
 
 ## Pull requests
 
-1. Create a branch from `main`.
+1. Create a `feature/<name>` branch from `develop`, and open the pull request against `develop`.
 2. Make sure `./gradlew check buildPlugin verifyPlugin` passes.
 3. Explain what changes and why, and complete the template.
