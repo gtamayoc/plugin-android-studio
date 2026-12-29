@@ -1,4 +1,4 @@
-rootProject.name = "dev-toolbox"
+rootProject.name = "dev-toolbelt"
 
 pluginManagement {
     repositories {

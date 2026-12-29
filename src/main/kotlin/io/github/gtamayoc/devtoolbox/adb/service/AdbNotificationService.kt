@@ -39,7 +39,7 @@ class AdbNotificationService {
     }
 
     companion object {
-        private const val GROUP_ID = "Dev Toolbox"
+        private const val GROUP_ID = "Dev Toolbelt"
 
         val instance: AdbNotificationService
             get() = ApplicationManager.getApplication().getService(AdbNotificationService::class.java)

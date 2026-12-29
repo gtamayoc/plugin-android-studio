@@ -65,7 +65,7 @@ jobs:
       - name: Upload the plugin
         uses: actions/upload-artifact@v7
         with:
-          name: dev-toolbox
+          name: dev-toolbelt
           path: build/distributions/*.zip
           if-no-files-found: error
 

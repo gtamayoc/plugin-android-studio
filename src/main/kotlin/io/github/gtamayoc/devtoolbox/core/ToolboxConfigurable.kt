@@ -4,12 +4,12 @@ import com.intellij.openapi.options.Configurable
 import javax.swing.JComponent
 
 /**
- * Página padre de Settings → Tools → Dev Toolbox. No tiene opciones propias:
+ * Página padre de Settings → Tools → Dev Toolbelt. No tiene opciones propias:
  * las páginas de cada módulo se declaran como hijas en plugin.xml.
  */
 class ToolboxConfigurable : Configurable {
 
-    override fun getDisplayName(): String = "Dev Toolbox"
+    override fun getDisplayName(): String = "Dev Toolbelt"
 
     override fun createComponent(): JComponent? = null
 

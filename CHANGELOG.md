@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Dev Toolbox are listed here. The format is based on
+All notable changes to Dev Toolbelt are listed here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -17,7 +17,9 @@ All notable changes to Dev Toolbox are listed here. The format is based on
 
 ### Changed
 
-- **Dev Toolbox** is the first entry in the **Tools** menu.
+- The plugin is now called **Dev Toolbelt**. It was Dev Toolbox, a name too close to other plugins. It updates the installed
+  version and keeps your settings and saved devices.
+- **Dev Toolbelt** is the first entry in the **Tools** menu.
 - The empty device list explains how to make a device appear.
 
 ### Fixed
