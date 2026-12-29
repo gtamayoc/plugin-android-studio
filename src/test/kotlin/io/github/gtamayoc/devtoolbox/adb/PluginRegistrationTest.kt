@@ -2,6 +2,7 @@ package io.github.gtamayoc.devtoolbox.adb
 
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.wm.ToolWindowEP
 import com.intellij.testFramework.PlatformTestUtil
@@ -24,6 +25,11 @@ class PluginRegistrationTest : AdbPlatformTestCase() {
 
         assertTrue(actions.size > 30)
         assertEquals(emptyList<String>(), actions.filterValues { it == null || !it.isDumbAware }.keys.toList())
+    }
+
+    fun testMenuIsTheFirstEntryInTools() {
+        val tools = ActionManager.getInstance().getAction("ToolsMenu") as DefaultActionGroup
+        assertEquals("$PLUGIN_ID.Menu", ActionManager.getInstance().getId(tools.childActionsOrStubs.first()))
     }
 
     fun testSettingsPages() {

@@ -1,0 +1,2 @@
+<!-- Vacío a propósito: lo exigen las dependencias opcionales de plugin.xml que fijan el orden de carga. -->
+<idea-plugin/>

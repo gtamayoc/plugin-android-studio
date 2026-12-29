@@ -23,6 +23,10 @@
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
+    <!-- Solo fijan el orden de carga: estos plugins también piden el primer puesto del menú Tools, y lo obtiene el último
+         que se registra. -->
+    <depends optional="true" config-file="devtoolbox-after-tasks.xml">com.intellij.tasks</depends>
+    <depends optional="true" config-file="devtoolbox-after-android.xml">org.jetbrains.android</depends>
 
     <!-- Punto de extensión: cada módulo de Dev Toolbox aporta una pestaña. -->
     <extensionPoints>
@@ -74,7 +78,7 @@
         <!-- Menú raíz: Tools -> Dev Toolbox. Cada módulo añade su submenú aquí. -->
         <group id="io.github.gtamayoc.devtoolbox.Menu" text="Dev Toolbox"
                description="Multi-purpose developer tools" popup="true">
-            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <add-to-group group-id="ToolsMenu" anchor="first"/>
         </group>
 
         <group id="io.github.gtamayoc.devtoolbox.adb.actions.Menu"
