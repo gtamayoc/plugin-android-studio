@@ -25,6 +25,9 @@ updates:
       default-days: 7
     commit-message:
       prefix: build
+    # The plugin must run on IntelliJ 2023.3, so its Kotlin version is changed by hand.
+    ignore:
+      - dependency-name: "org.jetbrains.kotlin*"
     groups:
       gradle:
         patterns: ["*"]

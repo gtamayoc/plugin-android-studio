@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  # To repeat a release that did not finish: in "Run workflow", choose the tag instead of a branch.
+  workflow_dispatch:
 
 # Each job asks only for the permissions it needs.
 permissions: {}
