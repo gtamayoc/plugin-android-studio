@@ -28,6 +28,8 @@ updates:
     # The plugin must run on IntelliJ 2023.3, so its Kotlin version is changed by hand.
     ignore:
       - dependency-name: "org.jetbrains.kotlin*"
+      # The name that Dependabot gives to the plugin declared as kotlin("jvm").
+      - dependency-name: "jvm"
     groups:
       gradle:
         patterns: ["*"]
