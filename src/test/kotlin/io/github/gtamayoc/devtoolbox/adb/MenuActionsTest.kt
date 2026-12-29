@@ -6,6 +6,7 @@ import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.TestActionEvent
 import io.github.gtamayoc.devtoolbox.adb.actions.AdbQuickMenuAction
 import io.github.gtamayoc.devtoolbox.adb.actions.AddSavedDeviceAction
@@ -145,8 +146,7 @@ class MenuActionsTest : AdbPlatformTestCase() {
             .add(PlatformCoreDataKeys.CONTEXT_COMPONENT, JPanel())
             .build()
 
-        val action = AdbQuickMenuAction()
-        val menu = menuOpenedBy { action.actionPerformed(TestActionEvent.createTestEvent(action, context)) }
+        val menu = AdbQuickMenuAction().createPopup(context).also { Disposer.register(testRootDisposable, it) }
 
         assertTrue(menu.texts().toString(), menu.texts().containsAll(listOf("ADB Uninstall App", "ADB Grant Permissions", "Restart ADB Server")))
         menu.choose("ADB Kill App")
