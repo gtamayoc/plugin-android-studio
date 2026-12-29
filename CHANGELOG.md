@@ -10,6 +10,8 @@ All notable changes to Dev Toolbelt are listed here. The format is based on
 
 ### Added
 
+- The plugin can be downloaded from [GitHub Releases](https://github.com/gtamayoc/plugin-android-studio/releases). GitHub builds, tests and attests each
+  version.
 - If a device is on the network but its debugging port has changed, the plugin looks for the current port, connects to it
   and updates the saved device. When a project is opened, it only uses the port that the device announces.
 - A failed connection tells the reason and what to check: the device is not on the network, debugging is off, or the

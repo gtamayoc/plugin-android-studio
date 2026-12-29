@@ -1,0 +1,31 @@
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    # A compromised version is usually found within days.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: gradle
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    # A compromised version is usually found within days.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+    groups:
+      gradle:
+        patterns: ["*"]
+        update-types: [minor, patch]

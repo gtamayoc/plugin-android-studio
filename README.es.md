@@ -2,6 +2,8 @@
 
 [English](README.md) · **Español**
 
+[![Compilación](https://github.com/gtamayoc/plugin-android-studio/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/gtamayoc/plugin-android-studio/actions/workflows/build.yml)
+[![Versión](https://img.shields.io/github/v/release/gtamayoc/plugin-android-studio)](https://github.com/gtamayoc/plugin-android-studio/releases/latest)
 [![Licencia: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Dev Toolbelt es un **plugin de ADB para Android Studio e IntelliJ IDEA**, de código abierto. Conecta dispositivos Android
