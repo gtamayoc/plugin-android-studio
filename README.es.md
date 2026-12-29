@@ -128,7 +128,9 @@ adb install-multiple base.apk split_config.es.apk
 |---|---|
 | «ADB binary not found» | Indica la ruta en **Settings → Tools → Dev Toolbox → ADB** y pulsa **Test ADB Path**. |
 | El dispositivo no aparece | Acepta el aviso de depuración USB en el dispositivo. Si lo ocultaste, pulsa **Unhide Devices**. |
-| Falla la conexión Wi-Fi | Comprueba que el equipo y el dispositivo comparten red y que el puerto es el actual: Android lo cambia. |
+| «does not answer» al conectar | El dispositivo no está en la red del equipo. Enciende su Wi-Fi y comprueba su dirección IP. |
+| «port ... is closed» al conectar | Activa **Depuración inalámbrica**. Si solo cambió el puerto, el plugin lo busca y lo guarda. |
+| El dispositivo rechaza la conexión | Acepta el aviso en su pantalla o vuelve a emparejarlo en **Pair (Android 11+)**. |
 | No se detecta el paquete de la app | Escríbelo en **Target Package**, o usa **Current App** o **From Device...**. |
 | No se envía un texto | El comando `input text` de Android solo admite letras latinas sin acentos, cifras y símbolos comunes. |
 | El modo avión no cambia | El comando necesita Android 9 o posterior. |

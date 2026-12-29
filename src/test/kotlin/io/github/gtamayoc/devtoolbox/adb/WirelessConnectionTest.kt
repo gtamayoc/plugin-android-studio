@@ -3,6 +3,7 @@ package io.github.gtamayoc.devtoolbox.adb
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.util.Disposer
 import io.github.gtamayoc.devtoolbox.adb.service.DeviceManagerService
+import io.github.gtamayoc.devtoolbox.adb.service.PortState
 import io.github.gtamayoc.devtoolbox.adb.service.ProcessOutput
 import io.github.gtamayoc.devtoolbox.adb.service.WirelessAdbManager
 import io.github.gtamayoc.devtoolbox.adb.ui.AdbToolsPanel
@@ -130,9 +131,107 @@ class WirelessConnectionTest : AdbPlatformTestCase() {
         assertEquals(1, await(manager.reconnectAllSavedDevices(project)))
         assertTrue(notices().last(), "Reconnected 1 / 2 devices." in notices().last())
 
-        assertEquals(1, await(manager.reconnectAutoReconnectDevices(project)))
+        assertEquals(1, await(manager.reconnectAutoReconnectDevices(project, searchPort = false)))
         assertTrue(notices().last(), "Phone ($WIFI_SERIAL)" in notices().last())
         assertEquals(3, commands().size)
+    }
+
+    // ----------------- Cuando no conecta -----------------
+
+    /** Comprueba el aviso de [WirelessAdbManager.connect] y el de reconectar todos. */
+    private fun assertExplained(vararg expected: String) {
+        await(manager.connect("192.168.1.50", 5555, "Phone", project))
+        assertEquals(NotificationType.ERROR, notifications.last().type)
+        for (text in expected) assertTrue(notices().last(), text in notices().last())
+
+        assertEquals(0, await(manager.reconnectAllSavedDevices(project)))
+        assertEquals(NotificationType.WARNING, notifications.last().type)
+        for (text in listOf(*expected, "Reconnected 0 / 1 devices.")) assertTrue(notices().last(), text in notices().last())
+    }
+
+    /** `adb connect` tardaría 21 s en rendirse en Windows: no se llega a ejecutar. */
+    fun testDeviceOutsideTheNetworkIsExplained() {
+        portState = { PortState.UNREACHABLE }
+        assertExplained("192.168.1.50 does not answer", "same network")
+        assertTrue(commands().isEmpty())
+    }
+
+    fun testDeviceWithoutDebuggingIsExplained() {
+        portState = { PortState.CLOSED }
+        assertExplained("192.168.1.50 is on the network", "Wireless debugging")
+        assertFalse(commands().any { it.args.first() == "connect" })
+        assertEquals(5555, state.savedDevices.single().port)
+    }
+
+    fun testRejectedConnectionIsExplained() {
+        respond = { ProcessOutput(0, "failed to connect to $WIFI_SERIAL") }
+        assertExplained("failed to connect to $WIFI_SERIAL", "Pair")
+    }
+
+    /** Con un límite menor que lo que tarda `adb` en rendirse, no se sabría el motivo. */
+    fun testAdbHasTimeToGiveTheReason() {
+        await(manager.connect("192.168.1.50", project = project))
+        assertTrue(commands().single().timeoutSeconds > 21)
+    }
+
+    // ----------------- Cambio de puerto -----------------
+
+    fun testChangedPortIsFoundAndSaved() {
+        state.saveDevice("192.168.1.50", 36095, "Phone", autoReconnect = true)
+        portState = { if (it == 40393) PortState.OPEN else PortState.CLOSED }
+        debuggingPort = 40393
+
+        assertTrue(await(manager.connect("192.168.1.50", 36095, "Phone", project)).isSuccess)
+
+        assertEquals(listOf("connect", "192.168.1.50:40393"), commands().last().args)
+        assertTrue(notices().last(), "changed from 36095 to 40393" in notices().last())
+        val saved = state.savedDevices.single()
+        assertEquals("Phone (192.168.1.50:40393)", saved.displayName)
+        assertTrue(saved.autoReconnect)
+    }
+
+    fun testChangedPortIsFoundWhenReconnectingAll() {
+        state.saveDevice("192.168.1.50", 36095, "Phone")
+        portState = { if (it == 40393) PortState.OPEN else PortState.CLOSED }
+        debuggingPort = 40393
+
+        assertEquals(1, await(manager.reconnectAllSavedDevices(project)))
+
+        assertEquals(40393, state.savedDevices.single().port)
+        assertTrue(notices().last(), "changed from 36095 to 40393" in notices().last())
+    }
+
+    /** El puerto que anuncia el dispositivo evita la búsqueda, salvo que el anuncio sea antiguo. */
+    fun testAnnouncedPortIsUsedIfItIsOpen() {
+        fun announce(port: Int): (List<String>) -> ProcessOutput = { args ->
+            val services = "List of discovered mdns services\n" +
+                    "adb-OTHER-abc\t_adb-tls-connect._tcp\t192.168.1.51:41111\n" +
+                    "adb-ABC-xyz\t_adb-tls-pairing._tcp\t192.168.1.50:42222\n" +
+                    "adb-ABC-xyz\t_adb-tls-connect._tcp\t192.168.1.50:$port"
+            ProcessOutput(0, if (args.first() == "mdns") services else "connected to ${args.last()}")
+        }
+        portState = { if (it == 40393) PortState.OPEN else PortState.CLOSED }
+
+        respond = announce(40393)
+        await(manager.connect("192.168.1.50", 36095, project = project, remember = false))
+        assertEquals(listOf("connect", "192.168.1.50:40393"), commands().last().args)
+
+        respond = announce(43333)
+        assertFalse(await(manager.connect("192.168.1.50", 36095, project = project, remember = false)).isSuccess)
+        assertTrue(state.savedDevices.isEmpty())
+    }
+
+    /** Al abrir un proyecto no se recorren los puertos de la dirección guardada: hoy puede ser de otro equipo. */
+    fun testOpeningAProjectDoesNotSearchForThePort() {
+        state.saveDevice("192.168.1.50", 36095, "Phone", autoReconnect = true)
+        portState = { PortState.CLOSED }
+        debuggingPort = 40393
+
+        assertEquals(0, await(manager.reconnectAutoReconnectDevices(project, searchPort = false)))
+
+        assertFalse(commands().any { it.args.first() == "connect" })
+        assertEquals(NotificationType.WARNING, notifications.last().type)
+        assertTrue(notices().last(), "Saved Connections" in notices().last())
     }
 
     fun testUsbToWifiButtonUsesTheSelectedDevice() {

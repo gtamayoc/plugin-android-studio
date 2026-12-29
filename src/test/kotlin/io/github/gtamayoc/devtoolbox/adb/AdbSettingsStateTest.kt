@@ -41,6 +41,20 @@ class AdbSettingsStateTest {
     }
 
     @Test
+    fun testUpdatedPortReplacesTheOldOne() {
+        val state = AdbSettingsState()
+        state.saveDevice("192.168.1.75", 40393, "Added by hand")
+        state.saveDevice("192.168.1.75", 36095, "Phone", autoReconnect = true)
+        state.saveDevice("192.168.1.80", 36095, "Other")
+
+        state.updatePort("192.168.1.75", 36095, 40393)
+        state.updatePort("192.168.1.99", 36095, 40393)
+
+        assertEquals(listOf("Other (192.168.1.80:36095)", "Phone (192.168.1.75:40393)"), state.savedDevices.map { it.displayName })
+        assertTrue(state.savedDevices.last().autoReconnect)
+    }
+
+    @Test
     fun testAutoReconnectCanBeDisabled() {
         val state = AdbSettingsState()
         state.saveDevice("192.168.1.75", 5555, "Auto Device", autoReconnect = true)
