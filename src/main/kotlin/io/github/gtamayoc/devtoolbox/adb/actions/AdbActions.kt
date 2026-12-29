@@ -356,7 +356,7 @@ class KeyAppSwitchAction : BaseDeviceAction("Press App Switch (Recents)", "Send 
     }
 }
 
-class KeyWakeUnlockAction : BaseDeviceAction("Wake & Unlock Device", "Wake screen and dismiss lock screen") {
+class KeyWakeUnlockAction : BaseDeviceAction("Wake and Unlock Device", "Wake screen and dismiss lock screen") {
     override fun perform(device: AdbDevice, project: Project?) {
         val serial = device.serial
         DeviceSystemService.instance.wakeAndUnlock(serial, project)
@@ -389,7 +389,7 @@ class ToggleFastAnimationsAction : BaseDeviceAction("Toggle Fast Animations (0x 
     }
 }
 
-class ResetScreenAction : BaseDeviceAction("Reset Screen Density & Size", "Restore default screen size and density") {
+class ResetScreenAction : BaseDeviceAction("Reset Screen Density and Size", "Restore default screen size and density") {
     override fun perform(device: AdbDevice, project: Project?) {
         val serial = device.serial
         DeviceSystemService.instance.resetScreenResolution(serial, project)

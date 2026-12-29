@@ -9,6 +9,8 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.toolWindow.ToolWindowHeadlessManagerImpl
 import com.intellij.ui.components.JBTextArea
 import com.intellij.util.ui.UIUtil
+import io.github.gtamayoc.devtoolbox.adb.actions.KeyWakeUnlockAction
+import io.github.gtamayoc.devtoolbox.adb.actions.ResetScreenAction
 import io.github.gtamayoc.devtoolbox.adb.service.AdbCommandExecutor
 import io.github.gtamayoc.devtoolbox.adb.settings.AdbSettingsConfigurable
 import io.github.gtamayoc.devtoolbox.core.ToolboxConfigurable
@@ -25,6 +27,17 @@ class PluginRegistrationTest : AdbPlatformTestCase() {
 
         assertTrue(actions.size > 30)
         assertEquals(emptyList<String>(), actions.filterValues { it == null || !it.isDumbAware }.keys.toList())
+    }
+
+    /** En el texto de una acción, un `&` marca un atajo y no se muestra: «Wake & Unlock» se veía como «Wake  Unlock». */
+    fun testMenuTextsAreShownInFull() {
+        val manager = ActionManager.getInstance()
+        val ids = manager.getActionIdList(PLUGIN_ID)
+        assertEquals(emptyList<String>(), ids.filter { manager.getAction(it).templatePresentation.mnemonic != 0 })
+
+        // El panel y el menú rápido crean las acciones con el texto de la clase, no con el de plugin.xml.
+        val created = listOf(KeyWakeUnlockAction(), ResetScreenAction())
+        assertEquals(emptyList<String>(), created.map { it.templatePresentation }.filter { it.mnemonic != 0 }.map { it.text })
     }
 
     fun testMenuIsTheFirstEntryInTools() {

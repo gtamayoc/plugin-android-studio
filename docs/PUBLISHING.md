@@ -68,12 +68,18 @@ The first version must be uploaded by hand. JetBrains reviews every upload; if t
 to marketplace@jetbrains.com.
 
 1. Sign in to [JetBrains Marketplace](https://plugins.jetbrains.com/), accept the Developer Agreement and create a vendor
-   profile. Its website and email must work, so do not use the GitHub `noreply` address there.
+   profile. Its website and email are public and must work, so do not use the GitHub `noreply` address there. The vendor ID
+   cannot be changed later. State whether you are a trader.
 2. In the user menu, choose **Upload plugin** and select the ZIP of the release.
-3. Choose the MIT license and link the source code, add tags and leave the channel as stable.
+3. Choose the MIT license and link the source code, add at least one tag and leave the channel as stable.
+4. After the upload, open the plugin's admin page. Link [EULA.md](../EULA.md) as the Developer EULA, add the issue tracker and
+   the documentation, and fill in **Getting Started**.
+5. In **Media**, add the screenshots: all with the same aspect ratio, at least 1200 × 760 pixels, with the default IDE theme and
+   without personal data.
 
 Check the [approval guidelines](https://plugins.jetbrains.com/docs/marketplace/jetbrains-marketplace-approval-guidelines.html)
-first. The name must be unique, have up to 30 characters and not include JetBrains product names.
+first. The name must be unique, have up to 30 characters and not include JetBrains product names. `plugin.xml` has no vendor email,
+because Marketplace would show it on the plugin page.
 
 Later versions can be published with `./gradlew publishPlugin`. The build reads the credentials from environment variables;
 never write them in a file of the repository:

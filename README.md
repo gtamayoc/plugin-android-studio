@@ -61,7 +61,7 @@ Commands run in the background, and the built-in console shows each one with its
 
 ## Installation
 
-1. Download `dev-toolbelt-1.2.1.zip` from [Releases](https://github.com/gtamayoc/plugin-android-studio/releases), or [build it](#build-from-source).
+1. Download `dev-toolbelt-1.2.2.zip` from [Releases](https://github.com/gtamayoc/plugin-android-studio/releases), or [build it](#build-from-source).
 2. In the IDE, open **Settings → Plugins**.
 3. Click the gear icon ⚙ → **Install Plugin from Disk...** and choose the `.zip` file.
 4. Restart the IDE if it asks you to.
@@ -145,7 +145,7 @@ cd plugin-android-studio
 On Windows, use `gradlew.bat check buildPlugin`. `check` runs the tests and `buildPlugin` creates the package:
 
 ```
-build/distributions/dev-toolbelt-1.2.1.zip
+build/distributions/dev-toolbelt-1.2.2.zip
 ```
 
 To try the plugin in a separate IDE instance, run `./gradlew runIde`. To check compatibility, see
@@ -178,7 +178,8 @@ Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.m
 
 ## License
 
-Released under the [MIT license](LICENSE).
+Released under the [MIT license](LICENSE). The version on JetBrains Marketplace also has an [end user agreement](EULA.md) with
+the same terms.
 
 Android and Android Studio are trademarks of Google LLC. IntelliJ IDEA is a trademark of JetBrains s.r.o. This project is
 not affiliated with either company.

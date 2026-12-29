@@ -12,6 +12,7 @@ import com.intellij.openapi.options.SearchableConfigurable
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.TextBrowseFolderListener
 import com.intellij.openapi.ui.TextFieldWithBrowseButton
+import com.intellij.ui.IdeBorderFactory
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.table.JBTable
@@ -19,7 +20,6 @@ import com.intellij.util.ui.FormBuilder
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
-import javax.swing.BorderFactory
 import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JPanel
@@ -73,7 +73,7 @@ class AdbSettingsConfigurable : SearchableConfigurable {
 
         // Saved Devices Panel
         val savedDevicesPanel = JPanel(BorderLayout()).apply {
-            border = BorderFactory.createTitledBorder("Saved Wireless Devices & Previous Connections")
+            border = IdeBorderFactory.createTitledBorder("Saved Wireless Devices and Previous Connections", false)
             val scroll = JBScrollPane(savedDevicesTable).apply {
                 preferredSize = Dimension(400, 140)
             }

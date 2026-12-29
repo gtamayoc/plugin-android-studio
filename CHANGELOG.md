@@ -6,6 +6,18 @@ All notable changes to Dev Toolbelt are listed here. The format is based on
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-29
+
+### Changed
+
+- The panel uses the borders and the divider of the IDE, and the device table takes the free space.
+
+### Fixed
+
+- In a narrow tool window, some buttons were cut off or hidden, such as **Restart Server**, **Keys** and **System**. They now
+  move to the next line.
+- Some menu entries lost the `&` of their name: "Wake & Unlock Device" was shown as "Wake  Unlock Device". They now say "and".
+
 ## [1.2.1] - 2026-12-29
 
 ### Added
@@ -106,7 +118,8 @@ First version.
 - The Wi-Fi pairing code is hidden in the console, history and error messages.
 - Text sent to the device is quoted, so the device shell does not interpret it.
 
-[Unreleased]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.1...develop
+[Unreleased]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.2...develop
+[1.2.2]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/gtamayoc/plugin-android-studio/compare/dec3085...v1.1.0

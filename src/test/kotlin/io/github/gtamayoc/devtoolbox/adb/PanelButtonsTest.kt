@@ -11,6 +11,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.replaceService
+import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBTextField
 import com.intellij.util.ui.UIUtil
 import io.github.gtamayoc.devtoolbox.adb.actions.InspectFocusedAppAction
@@ -24,6 +25,9 @@ import java.awt.Component
 import java.awt.event.FocusEvent
 import java.io.File
 import javax.swing.JButton
+import javax.swing.JComponent
+import javax.swing.JScrollBar
+import javax.swing.border.TitledBorder
 
 /** Botones y menús del panel que no tienen un test propio junto a su servicio. */
 class PanelButtonsTest : AdbPlatformTestCase() {
@@ -269,6 +273,38 @@ class PanelButtonsTest : AdbPlatformTestCase() {
         assertTrue(dialogOpenedBy { opened.choose(manage) } is ConnectWifiDialog)
         assertTrue(dialogOpenedBy { opened.choose(fixed[0]) } is AddSavedDeviceDialog)
         assertEquals(2, menuOpenedBy { opened.choose(fixed[1]) }.texts().size)
+    }
+
+    // ----------------- Aspecto -----------------
+
+    /** Al estrechar la ventana, los botones que no caben pasan a otra línea: ninguno queda cortado ni oculto. */
+    fun testEveryButtonIsVisibleInANarrowWindow() {
+        val panel = panel()
+        for (width in listOf(1200, 860, 420)) {
+            layOut(panel, width, height = 900)
+            val cut = UIUtil.findComponentsOfType(panel, JButton::class.java)
+                .filter { it.isVisible && it.parent !is JScrollBar }
+                .filter { it.visibleRect.size != it.size || it.width < it.preferredSize.width || it.height < it.preferredSize.height }
+                .map { it.text.orEmpty().ifEmpty { it.toolTipText } }
+            assertEquals("Con $width px", emptyList<String>(), cut)
+            assertTrue("Con $width px", UIUtil.findComponentsOfType(panel, JBScrollPane::class.java).first().height >= 105)
+        }
+    }
+
+    /** El borde del IDE cambia un `&` del título por un símbolo ilegible. */
+    fun testSectionTitlesAreShownInFull() {
+        val titles = UIUtil.uiTraverser(panel()).filter(JComponent::class.java).mapNotNull { (it.border as? TitledBorder)?.title }.toList()
+        assertEquals(listOf("Connected Devices", "App Actions and Tools", "Output Console"), titles)
+    }
+
+    /** Sin una ventana real, el cambio de ancho no avisa a las filas: se repite el cálculo hasta que se estabiliza. */
+    private fun layOut(panel: AdbToolsPanel, width: Int, height: Int) {
+        panel.setSize(width, height)
+        repeat(4) {
+            val all = UIUtil.uiTraverser(panel).toList()
+            all.forEach { it.invalidate() }
+            all.forEach { it.doLayout() }
+        }
     }
 
     private fun panel(): AdbToolsPanel {

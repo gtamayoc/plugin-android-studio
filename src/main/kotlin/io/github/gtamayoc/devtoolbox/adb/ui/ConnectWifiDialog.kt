@@ -7,6 +7,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.ValidationInfo
+import com.intellij.ui.IdeBorderFactory
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
@@ -21,7 +22,6 @@ import java.awt.FlowLayout
 import java.awt.event.ActionEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
-import javax.swing.BorderFactory
 import javax.swing.BoxLayout
 import javax.swing.JButton
 import javax.swing.JComponent
@@ -88,7 +88,7 @@ class ConnectWifiDialog(private val project: Project?) : DialogWrapper(project) 
 
     override fun createCenterPanel(): JComponent {
         val root = JPanel(BorderLayout()).apply {
-            preferredSize = Dimension(500, 350)
+            preferredSize = Dimension(500, 420)
         }
 
         // Tab 1: Connect & History
@@ -135,7 +135,7 @@ class ConnectWifiDialog(private val project: Project?) : DialogWrapper(project) 
         }
 
         val historyPanel = JPanel(BorderLayout()).apply {
-            border = BorderFactory.createTitledBorder("Previous & Saved Connections (Click to select)")
+            border = IdeBorderFactory.createTitledBorder("Previous and Saved Connections (Click to select)", false)
             val scroll = JBScrollPane(historyTable).apply {
                 preferredSize = Dimension(460, 130)
             }
