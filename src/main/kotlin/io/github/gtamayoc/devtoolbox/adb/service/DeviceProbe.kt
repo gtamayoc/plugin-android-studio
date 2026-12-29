@@ -32,6 +32,9 @@ internal object TcpDeviceProbe : DeviceProbe {
     private const val BATCH_SIZE = 800
     private const val BATCH_TIMEOUT_MS = 800L
 
+    /** Límite de toda la búsqueda: un equipo que acepte conexiones en todos sus puertos la alargaría durante horas. */
+    private const val SEARCH_TIMEOUT_MS = 60_000L
+
     /** El de `adb tcpip` y los que Android asigna al azar a «Wireless debugging», con los más habituales primero. */
     private val DEBUGGING_PORTS = listOf(5555) + (35000..45000) + (32768..34999) + (45001..60999)
 
@@ -57,8 +60,20 @@ internal object TcpDeviceProbe : DeviceProbe {
 
     override fun findAdbPort(ip: String): Int? = findAdbPort(ip, DEBUGGING_PORTS)
 
-    internal fun findAdbPort(ip: String, ports: List<Int>): Int? =
-        ports.chunked(BATCH_SIZE).firstNotNullOfOrNull { batch -> openPorts(ip, batch).firstOrNull { speaksAdb(ip, it) } }
+    /** Se detiene al pasar [timeoutMs], después de terminar la comprobación en curso. */
+    internal fun findAdbPort(ip: String, ports: List<Int>, timeoutMs: Long = SEARCH_TIMEOUT_MS): Int? {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        fun isLate() = System.nanoTime() - deadline >= 0
+
+        for (batch in ports.chunked(BATCH_SIZE)) {
+            for (port in openPorts(ip, batch)) {
+                if (isLate()) return null
+                if (speaksAdb(ip, port)) return port
+            }
+            if (isLate()) return null
+        }
+        return null
+    }
 
     private fun openPorts(ip: String, ports: List<Int>): List<Int> {
         val open = mutableListOf<Int>()
