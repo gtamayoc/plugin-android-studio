@@ -136,7 +136,7 @@
 
             <!-- Submenu: App Lifecycle & Tools -->
             <group id="io.github.gtamayoc.devtoolbox.adb.actions.AppLifecycleGroup"
-                   text="App Lifecycle &amp; Tools"
+                   text="App Lifecycle and Tools"
                    popup="true">
                 <action id="io.github.gtamayoc.devtoolbox.adb.actions.StartApp"
                         class="io.github.gtamayoc.devtoolbox.adb.actions.StartAppAction"
@@ -246,7 +246,7 @@
 
             <!-- Submenu: Hardware & Input -->
             <group id="io.github.gtamayoc.devtoolbox.adb.actions.HardwareKeysGroup"
-                   text="Hardware &amp; Input"
+                   text="Hardware and Input"
                    popup="true">
                 <action id="io.github.gtamayoc.devtoolbox.adb.actions.KeyBack"
                         class="io.github.gtamayoc.devtoolbox.adb.actions.KeyBackAction"
@@ -262,7 +262,7 @@
                         description="Send app switch key"/>
                 <action id="io.github.gtamayoc.devtoolbox.adb.actions.KeyWakeUnlock"
                         class="io.github.gtamayoc.devtoolbox.adb.actions.KeyWakeUnlockAction"
-                        text="Wake &amp; Unlock Device"
+                        text="Wake and Unlock Device"
                         description="Wake screen and dismiss lock"/>
                 <action id="io.github.gtamayoc.devtoolbox.adb.actions.KeyPower"
                         class="io.github.gtamayoc.devtoolbox.adb.actions.KeyPowerAction"
@@ -280,7 +280,7 @@
                         description="Disable animations for faster testing"/>
                 <action id="io.github.gtamayoc.devtoolbox.adb.actions.ResetScreen"
                         class="io.github.gtamayoc.devtoolbox.adb.actions.ResetScreenAction"
-                        text="Reset Screen Density &amp; Size"
+                        text="Reset Screen Density and Size"
                         description="Restore default display metrics"/>
             </group>
 
