@@ -60,7 +60,7 @@ private fun AdbAction.withOnlineDevice(project: Project?, action: (AdbDevice) ->
         } else {
             val error = devices.lastError
             val message = if (error != null) "ADB could not list the devices:\n$error" else
-                "No online Android device detected via ADB.\nPlease connect a device via USB or Wi-Fi (Tools -> Dev Toolbox -> ADB -> Connect via Wi-Fi)."
+                "No online Android device detected via ADB.\nPlease connect a device via USB or Wi-Fi (Tools -> Dev Toolbelt -> ADB -> Connect via Wi-Fi)."
             Messages.showWarningDialog(message, templatePresentation.text ?: "ADB Action")
         }
     }
@@ -89,7 +89,7 @@ abstract class BaseAppAction(text: String, description: String) : AdbAction(text
                 if (pkg.isEmpty()) {
                     val projName = project?.name ?: "active project"
                     Messages.showWarningDialog(
-                        "No target Android application package detected for project '$projName'.\nConfigure it in the Dev Toolbox ADB tab.",
+                        "No target Android application package detected for project '$projName'.\nConfigure it in the Dev Toolbelt ADB tab.",
                         templatePresentation.text ?: "ADB Action"
                     )
                 } else {

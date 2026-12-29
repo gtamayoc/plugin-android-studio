@@ -1,4 +1,4 @@
-# Contributing to Dev Toolbox
+# Contributing to Dev Toolbelt
 
 Thank you for your interest. You can write issues and pull requests in English or Spanish.
 
@@ -67,11 +67,22 @@ several GB:
 ./gradlew verifyPlugin
 ```
 
+To check only one of them, add its version: `-PverifierIde=2023.3.8`.
+
 To use IDEs that are already installed, pass their paths separated by `;` on Windows or `:` on macOS and Linux:
 
 ```bash
 ./gradlew verifyPlugin -PverifierIdePaths="/opt/android-studio:/opt/idea"
 ```
+
+## Continuous integration
+
+GitHub Actions runs the tests, builds the plugin and verifies each IDE on every pull request and on every push to `develop`
+and `main`. When you change a workflow:
+
+- Pin each action to the full hash of its commit, with the version in a comment. Dependabot updates both.
+- Give each job only the permissions it needs.
+- Pass values such as branch names or titles to scripts through `env`, never with `${{ }}` inside `run`.
 
 ## Pull requests
 

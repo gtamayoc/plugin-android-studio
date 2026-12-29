@@ -144,10 +144,10 @@ class AdbSettingsConfigurable : SearchableConfigurable {
         if (result.isSuccess) {
             val path = result.command.first()
             statusLabel.text = "Status: Valid ADB found at $path"
-            Messages.showInfoMessage("$path\n\n${result.stdout}", "Dev Toolbox - ADB Check")
+            Messages.showInfoMessage("$path\n\n${result.stdout}", "Dev Toolbelt - ADB Check")
         } else {
             statusLabel.text = "Status: Invalid ADB path"
-            Messages.showErrorDialog("The specified file does not work as adb.\n\n${result.fullOutput}", "Dev Toolbox - ADB Error")
+            Messages.showErrorDialog("The specified file does not work as adb.\n\n${result.fullOutput}", "Dev Toolbelt - ADB Error")
         }
     }
 

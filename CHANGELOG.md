@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Dev Toolbox are listed here. The format is based on
+All notable changes to Dev Toolbelt are listed here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -10,6 +10,8 @@ All notable changes to Dev Toolbox are listed here. The format is based on
 
 ### Added
 
+- The plugin can be downloaded from [GitHub Releases](https://github.com/gtamayoc/plugin-android-studio/releases). GitHub builds, tests and attests each
+  version.
 - If a device is on the network but its debugging port has changed, the plugin looks for the current port, connects to it
   and updates the saved device. When a project is opened, it only uses the port that the device announces.
 - A failed connection tells the reason and what to check: the device is not on the network, debugging is off, or the
@@ -17,7 +19,9 @@ All notable changes to Dev Toolbox are listed here. The format is based on
 
 ### Changed
 
-- **Dev Toolbox** is the first entry in the **Tools** menu.
+- The plugin is now called **Dev Toolbelt**. It was Dev Toolbox, a name too close to other plugins. It updates the installed
+  version and keeps your settings and saved devices.
+- **Dev Toolbelt** is the first entry in the **Tools** menu.
 - The empty device list explains how to make a device appear.
 
 ### Fixed

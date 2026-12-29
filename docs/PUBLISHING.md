@@ -23,35 +23,43 @@ gh repo edit gtamayoc/plugin-android-studio \
 
 Then turn on **Settings → Advanced Security → Private vulnerability reporting**: `SECURITY.md` links to it.
 
+## Protect the repository
+
+Once, in **Settings**:
+
+- **General → Releases:** turn on release immutability, so that nobody can replace a published ZIP.
+- **Rules → Rulesets:** for `main` and `develop`, block force pushes and deletions.
+- **Actions → General:** require actions to be pinned to a full-length commit SHA.
+
 ## Release a version
 
-Replace `1.2.0` with the new version. The branches are explained in [CONTRIBUTING.md](../CONTRIBUTING.md#branches-and-commits).
+Replace `X.Y.Z` with the new version. The branches are explained in [CONTRIBUTING.md](../CONTRIBUTING.md#branches-and-commits).
 
-1. Create the release branch: `git switch -c release/1.2.0 develop`.
-2. Change `version` in `build.gradle.kts`, the ZIP file name in `README.md` and `README.es.md`, the example in
-   `.github/ISSUE_TEMPLATE/bug_report.yml` and the version on this page.
-3. In `CHANGELOG.md`, move the **Unreleased** changes to a section for the new version, and update the links at the end. The
-   build uses that section as the plugin's change notes. Write a single list under each heading: the build leaves out any
-   list after the first one.
-4. Run `./gradlew check buildPlugin verifyPlugin`, install the ZIP from disk and try it with a real device. Commit.
+1. Create the release branch: `git switch -c release/X.Y.Z develop`.
+2. Change `version` in `build.gradle.kts`, the ZIP file name in `README.md`, `README.es.md` and `SECURITY.md`, and the
+   example in `.github/ISSUE_TEMPLATE/bug_report.yml`.
+3. In `CHANGELOG.md`, move the **Unreleased** changes to a section for the new version, and update the links at the end. That
+   section becomes the plugin's change notes and the text of the release. Write a single list under each heading: the build
+   leaves out any list after the first one.
+4. Run `./gradlew check buildPlugin`, install the ZIP from disk and try it with a real device. Commit.
 5. Merge the branch, tag the version and publish everything at once:
 
    ```bash
    git switch main
-   git merge --no-ff release/1.2.0
-   git tag -a v1.2.0 -m "Dev Toolbox 1.2.0"
+   git merge --no-ff release/X.Y.Z
+   git tag -a vX.Y.Z -m "Dev Toolbelt X.Y.Z"
    git switch develop
    git merge --no-ff main
-   git branch -d release/1.2.0
-   git push --atomic origin main develop v1.2.0
+   git branch -d release/X.Y.Z
+   git push --atomic origin main develop vX.Y.Z
    ```
 
-6. On `main`, run `./gradlew buildPlugin`. On GitHub, open **Releases → Draft a new release**, choose the `v1.2.0` tag, paste
-   the changelog section and attach `build/distributions/dev-toolbox-1.2.0.zip`. With GitHub CLI:
+The tag starts the **Release** workflow. It checks that the tag is in `main` and matches the version, repeats the tests and the
+compatibility checks, and creates the release with the ZIP. If a check fails, nothing is published.
 
-   ```bash
-   gh release create v1.2.0 build/distributions/dev-toolbox-1.2.0.zip --title "Dev Toolbox 1.2.0"
-   ```
+Do not move or reuse a tag that has been pushed. If a published version has a problem, release a new one.
+
+To push changes in `.github/workflows/`, the Git credential needs the `workflow` permission.
 
 ## Publish on JetBrains Marketplace
 
@@ -79,8 +87,8 @@ never write them in a file of the repository:
 GitHub redirects the old address, but update these references to `gtamayoc/plugin-android-studio`:
 
 - `src/main/resources/META-INF/plugin.xml` (vendor URL)
-- `README.md` and `README.es.md` (badges and `git clone`)
-- `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/PUBLISHING.md` and `docs/PENDING.md`
+- `README.md` and `README.es.md` (badges, downloads and `git clone`)
+- `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md` and `docs/PUBLISHING.md`
 - `.github/ISSUE_TEMPLATE/config.yml`
 
 Then update your local copy, replacing `NEW-NAME`:

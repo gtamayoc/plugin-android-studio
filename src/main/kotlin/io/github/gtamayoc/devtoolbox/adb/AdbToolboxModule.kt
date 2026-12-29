@@ -5,7 +5,7 @@ import io.github.gtamayoc.devtoolbox.adb.ui.AdbToolsPanel
 import io.github.gtamayoc.devtoolbox.core.ToolboxModule
 import javax.swing.JComponent
 
-/** Módulo ADB de Dev Toolbox: servidor, dispositivos, acciones sobre la app y sobre el equipo. */
+/** Módulo ADB de Dev Toolbelt: servidor, dispositivos, acciones sobre la app y sobre el equipo. */
 class AdbToolboxModule : ToolboxModule {
 
     override val displayName: String = "ADB"

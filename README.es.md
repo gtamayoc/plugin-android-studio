@@ -1,10 +1,12 @@
-# Dev Toolbox: plugin de ADB para Android Studio e IntelliJ IDEA
+# Dev Toolbelt: plugin de ADB para Android Studio e IntelliJ IDEA
 
 [English](README.md) · **Español**
 
+[![Compilación](https://github.com/gtamayoc/plugin-android-studio/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/gtamayoc/plugin-android-studio/actions/workflows/build.yml)
+[![Versión](https://img.shields.io/github/v/release/gtamayoc/plugin-android-studio)](https://github.com/gtamayoc/plugin-android-studio/releases/latest)
 [![Licencia: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Dev Toolbox es un **plugin de ADB para Android Studio e IntelliJ IDEA**, de código abierto. Conecta dispositivos Android
+Dev Toolbelt es un **plugin de ADB para Android Studio e IntelliJ IDEA**, de código abierto. Conecta dispositivos Android
 por Wi-Fi, controla tu app, gestiona sus permisos e instala o extrae archivos APK sin escribir comandos de `adb` ni salir
 del IDE.
 
@@ -54,14 +56,14 @@ Los comandos se ejecutan en segundo plano, y la consola integrada muestra cada u
 - Android Studio o IntelliJ IDEA 2023.3 o posterior (build 233+). La compatibilidad se comprueba con JetBrains Plugin
   Verifier en 2023.3, 2024.3 y 2026.1.
 - `adb`, incluido en las Platform-Tools del SDK de Android. El plugin usa el primero que encuentra, en este orden:
-  1. La ruta indicada en **Settings → Tools → Dev Toolbox → ADB**.
+  1. La ruta indicada en **Settings → Tools → Dev Toolbelt → ADB**.
   2. La carpeta predeterminada del SDK de Android en tu sistema operativo.
   3. Las variables de entorno `ANDROID_HOME`, `ANDROID_SDK_ROOT` o `ANDROID_SDK`.
   4. El `PATH` del sistema.
 
 ## Instalación
 
-1. Descarga `dev-toolbox-1.2.0.zip` de [Releases](https://github.com/gtamayoc/plugin-android-studio/releases) o [compílalo](#compilar-desde-el-código).
+1. Descarga `dev-toolbelt-1.2.0.zip` de [Releases](https://github.com/gtamayoc/plugin-android-studio/releases) o [compílalo](#compilar-desde-el-código).
 2. En el IDE, abre **Settings → Plugins**.
 3. Pulsa el engranaje ⚙ → **Install Plugin from Disk...** y elige el archivo `.zip`.
 4. Reinicia el IDE si te lo pide.
@@ -72,10 +74,10 @@ La interfaz del plugin está en inglés.
 
 | Dónde | Qué ofrece |
 |---|---|
-| Ventana **Dev Toolbox**, a la derecha | Dispositivos, acciones sobre la app y consola |
-| **Tools → Dev Toolbox → ADB** | Todas las acciones, agrupadas en submenús |
+| Ventana **Dev Toolbelt**, a la derecha | Dispositivos, acciones sobre la app y consola |
+| **Tools → Dev Toolbelt → ADB** | Todas las acciones, agrupadas en submenús |
 | `Ctrl+Alt+Shift+A` (`Cmd+Alt+Shift+A` en macOS) | Menú emergente con las acciones más habituales |
-| **Settings → Tools → Dev Toolbox → ADB** | Ruta de `adb`, intervalo de sondeo y dispositivos guardados |
+| **Settings → Tools → Dev Toolbelt → ADB** | Ruta de `adb`, intervalo de sondeo y dispositivos guardados |
 
 ### Conectar un dispositivo por Wi-Fi
 
@@ -126,7 +128,7 @@ adb install-multiple base.apk split_config.es.apk
 
 | Problema | Qué probar |
 |---|---|
-| «ADB binary not found» | Indica la ruta en **Settings → Tools → Dev Toolbox → ADB** y pulsa **Test ADB Path**. |
+| «ADB binary not found» | Indica la ruta en **Settings → Tools → Dev Toolbelt → ADB** y pulsa **Test ADB Path**. |
 | El dispositivo no aparece | Acepta el aviso de depuración USB en el dispositivo. Si lo ocultaste, pulsa **Unhide Devices**. |
 | «does not answer» al conectar | El dispositivo no está en la red del equipo. Enciende su Wi-Fi y comprueba su dirección IP. |
 | «port ... is closed» al conectar | Activa **Depuración inalámbrica**. Si solo cambió el puerto, el plugin lo busca y lo guarda. |
@@ -149,7 +151,7 @@ cd plugin-android-studio
 En Windows, usa `gradlew.bat check buildPlugin`. `check` ejecuta los tests y `buildPlugin` genera el paquete:
 
 ```
-build/distributions/dev-toolbox-1.2.0.zip
+build/distributions/dev-toolbelt-1.2.0.zip
 ```
 
 Para probar el plugin en una instancia aparte del IDE, ejecuta `./gradlew runIde`. Para comprobar la compatibilidad,
@@ -157,7 +159,7 @@ consulta [CONTRIBUTING.md](CONTRIBUTING.md#check-compatibility) (en inglés).
 
 ## Añadir un módulo
 
-Dev Toolbox se organiza en módulos: cada uno añade una pestaña a la ventana. ADB es el primero.
+Dev Toolbelt se organiza en módulos: cada uno añade una pestaña a la ventana. ADB es el primero.
 
 1. Crea una clase que implemente
    [`ToolboxModule`](src/main/kotlin/io/github/gtamayoc/devtoolbox/core/ToolboxModule.kt), con `displayName` y

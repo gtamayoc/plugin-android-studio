@@ -38,12 +38,12 @@ class PluginRegistrationTest : AdbPlatformTestCase() {
             .map { it.createConfigurable()!! }
 
         assertEquals(setOf(ToolboxConfigurable::class.java, AdbSettingsConfigurable::class.java), pages.map { it.javaClass }.toSet())
-        assertEquals(setOf("Dev Toolbox", "ADB"), pages.map { it.displayName }.toSet())
+        assertEquals(setOf("Dev Toolbelt", "ADB"), pages.map { it.displayName }.toSet())
         assertNull("La página padre no tiene opciones", pages.first { it is ToolboxConfigurable }.createComponent())
     }
 
     fun testToolWindowReleasesItsPanelWhenItIsClosed() {
-        val registered = ToolWindowEP.EP_NAME.extensionList.single { it.id == "Dev Toolbox" }
+        val registered = ToolWindowEP.EP_NAME.extensionList.single { it.id == "Dev Toolbelt" }
         assertEquals(ToolboxToolWindowFactory::class.java.name, registered.factoryClass)
 
         val contents = ToolWindowHeadlessManagerImpl.MockToolWindow(project)

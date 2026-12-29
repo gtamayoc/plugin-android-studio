@@ -59,13 +59,23 @@ intellijPlatform {
                 ?.filter(String::isNotEmpty)
                 .orEmpty()
 
+            // La CI usa -PverifierIde=versión para comprobar cada IDE en un trabajo distinto: ver .github/workflows/build.yml.
+            val remoteIdes = mapOf(
+                "2023.3.8" to IntelliJPlatformType.IntellijIdeaCommunity,
+                "2024.3.7.1" to IntelliJPlatformType.IntellijIdeaCommunity,
+                // Desde 2025.3 solo se publica IntelliJ IDEA unificado (IU).
+                "2026.1.5.3" to IntelliJPlatformType.IntellijIdea
+            )
+            val selectedIde = providers.gradleProperty("verifierIde").orNull
+            require(selectedIde == null || selectedIde in remoteIdes) {
+                "verifierIde=$selectedIde is not one of ${remoteIdes.keys}"
+            }
+
             if (localIdes.isNotEmpty()) {
                 localIdes.forEach { local(it) }
             } else {
-                create(IntelliJPlatformType.IntellijIdeaCommunity, "2023.3.8")
-                create(IntelliJPlatformType.IntellijIdeaCommunity, "2024.3.7.1")
-                // Desde 2025.3 solo se publica IntelliJ IDEA unificado (IU).
-                create(IntelliJPlatformType.IntellijIdea, "2026.1.5.3")
+                remoteIdes.filterKeys { selectedIde == null || it == selectedIde }
+                    .forEach { (version, type) -> create(type, version) }
             }
         }
     }

@@ -1,12 +1,13 @@
 <idea-plugin>
+    <!-- El ID conserva el nombre anterior, Dev Toolbox: si cambia, el IDE lo trata como otro plugin y no lo actualiza. -->
     <id>io.github.gtamayoc.devtoolbox</id>
-    <name>Dev Toolbox</name>
+    <name>Dev Toolbelt</name>
     <vendor email="101758625+gtamayoc@users.noreply.github.com"
             url="https://github.com/gtamayoc/plugin-android-studio">gtamayoc</vendor>
 
     <description><![CDATA[
     <p><b>Manage ADB, Android devices and app testing without leaving Android Studio or IntelliJ IDEA.</b></p>
-    <p>Dev Toolbox adds a tool window, a <b>Tools</b> menu and a quick popup with the ADB commands Android developers
+    <p>Dev Toolbelt adds a tool window, a <b>Tools</b> menu and a quick popup with the ADB commands Android developers
     use every day:</p>
     <ul>
         <li><b>ADB server:</b> check whether it is running and restart it in one click.</li>
@@ -28,7 +29,7 @@
     <depends optional="true" config-file="devtoolbox-after-tasks.xml">com.intellij.tasks</depends>
     <depends optional="true" config-file="devtoolbox-after-android.xml">org.jetbrains.android</depends>
 
-    <!-- Punto de extensión: cada módulo de Dev Toolbox aporta una pestaña. -->
+    <!-- Punto de extensión: cada módulo de Dev Toolbelt aporta una pestaña. -->
     <extensionPoints>
         <extensionPoint name="module" interface="io.github.gtamayoc.devtoolbox.core.ToolboxModule" dynamic="true"/>
     </extensionPoints>
@@ -38,7 +39,7 @@
         <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.settings.AdbSettingsState"/>
         <applicationConfigurable parentId="tools"
                                  id="io.github.gtamayoc.devtoolbox"
-                                 displayName="Dev Toolbox"
+                                 displayName="Dev Toolbelt"
                                  instance="io.github.gtamayoc.devtoolbox.core.ToolboxConfigurable"/>
         <applicationConfigurable parentId="io.github.gtamayoc.devtoolbox"
                                  id="io.github.gtamayoc.devtoolbox.adb"
@@ -58,10 +59,10 @@
         <applicationService serviceImplementation="io.github.gtamayoc.devtoolbox.adb.service.DeviceSystemService"/>
 
         <!-- Notifications -->
-        <notificationGroup id="Dev Toolbox" displayType="BALLOON"/>
+        <notificationGroup id="Dev Toolbelt" displayType="BALLOON"/>
 
         <!-- Tool Window -->
-        <toolWindow id="Dev Toolbox"
+        <toolWindow id="Dev Toolbelt"
                     factoryClass="io.github.gtamayoc.devtoolbox.core.ToolboxToolWindowFactory"
                     anchor="right"
                     icon="AllIcons.Toolwindows.ToolWindowDebugger"/>
@@ -75,8 +76,8 @@
     </extensions>
 
     <actions>
-        <!-- Menú raíz: Tools -> Dev Toolbox. Cada módulo añade su submenú aquí. -->
-        <group id="io.github.gtamayoc.devtoolbox.Menu" text="Dev Toolbox"
+        <!-- Menú raíz: Tools -> Dev Toolbelt. Cada módulo añade su submenú aquí. -->
+        <group id="io.github.gtamayoc.devtoolbox.Menu" text="Dev Toolbelt"
                description="Multi-purpose developer tools" popup="true">
             <add-to-group group-id="ToolsMenu" anchor="first"/>
         </group>
