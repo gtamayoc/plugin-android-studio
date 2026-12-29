@@ -6,6 +6,8 @@ All notable changes to Dev Toolbox are listed here. The format is based on
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-29
+
 ### Added
 
 - If a device is on the network but its debugging port has changed, the plugin looks for the current port, connects to it
@@ -96,6 +98,7 @@ First version.
 - The Wi-Fi pairing code is hidden in the console, history and error messages.
 - Text sent to the device is quoted, so the device shell does not interpret it.
 
-[Unreleased]: https://github.com/gtamayoc/plugin-android-studio/commits/main
-[1.1.0]: https://github.com/gtamayoc/plugin-android-studio/commits/main
-[1.0.0]: https://github.com/gtamayoc/plugin-android-studio/commits/main
+[Unreleased]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.0...develop
+[1.2.0]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/gtamayoc/plugin-android-studio/compare/dec3085...v1.1.0
+[1.0.0]: https://github.com/gtamayoc/plugin-android-studio/tree/dec3085
