@@ -97,4 +97,6 @@ kotlin {
 tasks.test {
     // Los tests unitarios suponen que no hay IDE cargado y los de plataforma lo dejan activo: van en JVM separadas.
     forkEvery = 1
+    // Sin pantalla, como en GitHub Actions: así un test que la necesite falla también en local.
+    systemProperty("java.awt.headless", "true")
 }
