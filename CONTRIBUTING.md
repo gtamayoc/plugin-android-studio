@@ -60,14 +60,19 @@ why the change is needed.
 
 ## Check compatibility
 
-`verifyPlugin` runs JetBrains Plugin Verifier. By default it downloads IntelliJ IDEA 2023.3, 2024.3 and 2026.1, which need
-several GB:
+`verifyPlugin` runs JetBrains Plugin Verifier. The IDEs are in `build.gradle.kts`, as a product code and a version:
+
+- `androidIdes`: the ones used to develop for Android. They are always checked.
+- `standbyIdes`: the other JetBrains IDEs, on standby because the plugin only covers Android for now. They are checked only
+  when you ask for one. To activate one, move it to `androidIdes` and add it to the list in `.github/workflows/build.yml`.
+
+Each IDE takes up several GB, so check one at a time:
 
 ```bash
-./gradlew verifyPlugin
+./gradlew verifyPlugin -PverifierIde=WS-2026.3.2
 ```
 
-To check only one of them, add its version: `-PverifierIde=2023.3.8`.
+Without `-PverifierIde`, it downloads all the IDEs in `androidIdes`.
 
 To use IDEs that are already installed, pass their paths separated by `;` on Windows or `:` on macOS and Linux:
 
@@ -87,5 +92,5 @@ and `main`. When you change a workflow:
 ## Pull requests
 
 1. Create a `feature/<name>` branch from `develop`, and open the pull request against `develop`.
-2. Make sure `./gradlew check buildPlugin verifyPlugin` passes.
+2. Make sure `./gradlew check buildPlugin` passes. GitHub Actions verifies the IDEs.
 3. Explain what changes and why, and complete the template.
