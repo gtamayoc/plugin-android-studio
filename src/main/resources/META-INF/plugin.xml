@@ -2,8 +2,8 @@
     <!-- El ID conserva el nombre anterior, Dev Toolbox: si cambia, el IDE lo trata como otro plugin y no lo actualiza. -->
     <id>io.github.gtamayoc.devtoolbox</id>
     <name>Dev Toolbelt</name>
-    <vendor email="101758625+gtamayoc@users.noreply.github.com"
-            url="https://github.com/gtamayoc/plugin-android-studio">gtamayoc</vendor>
+    <!-- Sin correo: Marketplace lo mostraría en la página del plugin. El de contacto se define en el perfil del proveedor. -->
+    <vendor url="https://github.com/gtamayoc/plugin-android-studio">gtamayoc</vendor>
 
     <description><![CDATA[
     <p><b>Manage ADB, Android devices and app testing without leaving Android Studio or IntelliJ IDEA.</b></p>

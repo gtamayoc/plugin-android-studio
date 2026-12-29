@@ -185,7 +185,8 @@ están en inglés.
 
 ## Licencia
 
-Distribuido bajo la [licencia MIT](LICENSE).
+Distribuido bajo la [licencia MIT](LICENSE). La versión de JetBrains Marketplace tiene además un
+[acuerdo de usuario](EULA.md), en inglés, con las mismas condiciones.
 
 Android y Android Studio son marcas de Google LLC. IntelliJ IDEA es una marca de JetBrains s.r.o. Este proyecto no está
 afiliado a ninguna de las dos empresas.
