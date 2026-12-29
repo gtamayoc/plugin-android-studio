@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, "release/**", "hotfix/**"]
     # CHANGELOG.md is not here: it is part of the plugin.
     paths-ignore: ["docs/**", "README*.md", CONTRIBUTING.md, SECURITY.md, LICENSE, ".github/ISSUE_TEMPLATE/**"]
   pull_request:
@@ -51,6 +51,28 @@ jobs:
           name: dev-toolbelt
           path: build/distributions/*.zip
           if-no-files-found: error
+
+      # They appear in the run and in the pull request, without downloading the report.
+      - name: Show the failed tests
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          def escape(text):
+              return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+          for path in sorted(glob.glob("build/test-results/test/*.xml")):
+              for case in ET.parse(path).iter("testcase"):
+                  for failure in case.findall("failure") + case.findall("error"):
+                      name = case.get("classname").split(".")[-1] + "." + case.get("name")
+                      lines = (failure.text or "").splitlines()
+                      own = [line.strip() for line in lines if "devtoolbox" in line]
+                      causes = [line for line in lines if line.startswith("Caused by")]
+                      detail = "\n".join([(failure.get("message") or lines[0])[:600]] + causes[:2] + own[:5])
+                      print("::error title=" + escape(name).replace(":", "%3A").replace(",", "%2C") + "::" + escape(detail))
+          EOF
 
       - name: Upload the reports
         if: failure()

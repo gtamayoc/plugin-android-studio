@@ -16,6 +16,7 @@ import io.github.gtamayoc.devtoolbox.adb.ui.AddSavedDeviceDialog
 import io.github.gtamayoc.devtoolbox.adb.ui.ConnectWifiDialog
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.project.DumbAwareAction
@@ -23,6 +24,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.popup.JBPopupFactory
+import com.intellij.openapi.ui.popup.ListPopup
 import com.intellij.openapi.wm.IdeFocusManager
 import java.util.concurrent.CompletableFuture.completedFuture
 
@@ -397,7 +399,10 @@ class ResetScreenAction : BaseDeviceAction("Reset Screen Density & Size", "Resto
 // ----------------- Quick Operations Popup (Ctrl+Alt+Shift+A) -----------------
 
 class AdbQuickMenuAction : AdbAction("ADB Operations Popup...", "Quick popup of all ADB actions") {
-    override fun actionPerformed(e: AnActionEvent) {
+    override fun actionPerformed(e: AnActionEvent) = createPopup(e.dataContext).showInBestPositionFor(e.dataContext)
+
+    /** Separado de mostrarlo: calcular su posición necesita una pantalla y los tests no la tienen. */
+    internal fun createPopup(context: DataContext): ListPopup {
         val group = DefaultActionGroup().apply {
             // Permissions
             add(RevokePermissionsAction())
@@ -445,13 +450,12 @@ class AdbQuickMenuAction : AdbAction("ADB Operations Popup...", "Quick popup of 
             add(RestartAdbServerAction())
         }
 
-        val popup = JBPopupFactory.getInstance().createActionGroupPopup(
+        return JBPopupFactory.getInstance().createActionGroupPopup(
             "ADB Operations Popup",
             group,
-            e.dataContext,
+            context,
             JBPopupFactory.ActionSelectionAid.NUMBERING,
             true
         )
-        popup.showInBestPositionFor(e.dataContext)
     }
 }

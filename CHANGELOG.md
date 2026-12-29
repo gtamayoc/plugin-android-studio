@@ -6,12 +6,12 @@ All notable changes to Dev Toolbelt are listed here. The format is based on
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-29
+## [1.2.1] - 2026-12-29
 
 ### Added
 
-- The plugin can be downloaded from [GitHub Releases](https://github.com/gtamayoc/plugin-android-studio/releases). GitHub builds, tests and attests each
-  version.
+- The plugin can be downloaded from [GitHub Releases](https://github.com/gtamayoc/plugin-android-studio/releases). GitHub builds,
+  tests and attests each version.
 - If a device is on the network but its debugging port has changed, the plugin looks for the current port, connects to it
   and updates the saved device. When a project is opened, it only uses the port that the device announces.
 - A failed connection tells the reason and what to check: the device is not on the network, debugging is off, or the
@@ -29,6 +29,10 @@ All notable changes to Dev Toolbelt are listed here. The format is based on
 - Auto-reconnect did not work after **Restart Server** in Android Studio, which restarts the server again on its own and
   closes the new connections. The plugin now waits for it.
 - Connecting to a device that did not answer was cut off after 15 seconds, before `adb` gave the reason.
+
+## [1.2.0] - 2026-12-29
+
+Tagged but not released, because a test failed on Linux. Its changes are in 1.2.1.
 
 ## [1.1.0] - 2026-12-29
 
@@ -102,7 +106,8 @@ First version.
 - The Wi-Fi pairing code is hidden in the console, history and error messages.
 - Text sent to the device is quoted, so the device shell does not interpret it.
 
-[Unreleased]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.0...develop
+[Unreleased]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.1...develop
+[1.2.1]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/gtamayoc/plugin-android-studio/compare/dec3085...v1.1.0
 [1.0.0]: https://github.com/gtamayoc/plugin-android-studio/tree/dec3085

@@ -42,7 +42,7 @@ Replace `X.Y.Z` with the new version. The branches are explained in [CONTRIBUTIN
    section becomes the plugin's change notes and the text of the release. Write a single list under each heading: the build
    leaves out any list after the first one.
 4. Run `./gradlew check buildPlugin`, install the ZIP from disk and try it with a real device. Commit.
-5. Merge the branch, tag the version and publish everything at once:
+5. Push the branch with `git push origin release/X.Y.Z` and wait until the **Build** workflow passes. Then merge the branch, tag the version and publish everything at once:
 
    ```bash
    git switch main
@@ -50,8 +50,9 @@ Replace `X.Y.Z` with the new version. The branches are explained in [CONTRIBUTIN
    git tag -a vX.Y.Z -m "Dev Toolbelt X.Y.Z"
    git switch develop
    git merge --no-ff main
-   git branch -d release/X.Y.Z
    git push --atomic origin main develop vX.Y.Z
+   git branch -d release/X.Y.Z
+   git push origin --delete release/X.Y.Z
    ```
 
 The tag starts the **Release** workflow. It checks that the tag is in `main` and matches the version, repeats the tests and the
