@@ -28,6 +28,9 @@ gh attestation verify dev-toolbelt-1.2.2.zip --repo gtamayoc/plugin-android-stud
 ## What the plugin accesses
 
 - It runs the `adb` found on your computer. It does not download any executables.
-- It connects only to your local ADB server and to the devices you choose. It does not collect or send usage data.
+- It connects only to your local ADB server and to the addresses you choose. It does not collect or send usage data.
+- If the debugging port of an address is closed, it looks for the current one: it tries port 5555 and ports 32768 to 60999 of
+  that address, for about a minute at most. This happens when you connect to a device, reconnect the saved ones or switch one
+  from USB to Wi-Fi, and after **Restart Server** for the devices with auto-reconnect. Opening a project does not start it.
 - It stores its settings in the IDE's `devToolboxAdb.xml` file: `adb` path, saved devices (name, IP address and port),
   hidden devices, and the package used in each project. It does not store pairing codes.
