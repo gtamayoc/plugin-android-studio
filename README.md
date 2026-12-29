@@ -122,7 +122,9 @@ adb install-multiple base.apk split_config.en.apk
 |---|---|
 | "ADB binary not found" | Set the path in **Settings → Tools → Dev Toolbox → ADB** and click **Test ADB Path**. |
 | The device does not appear | Accept the USB debugging prompt on the device. If you hid it, click **Unhide Devices**. |
-| The Wi-Fi connection fails | Check that the computer and the device share a network, and that the port is the current one: Android changes it. |
+| "does not answer" when connecting | The device is not on the computer's network. Turn on its Wi-Fi and check its IP address. |
+| "port ... is closed" when connecting | Turn on **Wireless debugging**. If only the port changed, the plugin finds it and saves it. |
+| The device rejects the connection | Accept the prompt on its screen, or pair it again in **Pair (Android 11+)**. |
 | The app package is not detected | Type it in **Target Package**, or use **Current App** or **From Device...**. |
 | Some text is not sent | Android's `input text` command only accepts unaccented Latin letters, digits and common symbols. |
 | Airplane mode does not change | The command requires Android 9 or later. |

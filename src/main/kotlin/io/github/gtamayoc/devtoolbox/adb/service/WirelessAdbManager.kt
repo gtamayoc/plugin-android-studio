@@ -13,7 +13,11 @@ import java.util.concurrent.CompletableFuture.completedFuture
 import java.util.concurrent.TimeUnit
 
 @Service(Service.Level.APP)
-class WirelessAdbManager {
+class WirelessAdbManager internal constructor(private val probe: DeviceProbe, private val ideRestartMs: Long) {
+
+    /** Constructor que usa el IDE; el otro permite probar el servicio sin red ni esperas. */
+    @Suppress("unused")
+    constructor() : this(TcpDeviceProbe, IDE_RESTART_MS)
 
     private val ipRegex = Regex("""^((25[0-5]|(2[0-4]|1\d|[1-9]|)\d)\.){3}(25[0-5]|(2[0-4]|1\d|[1-9]|)\d)$""")
 
@@ -29,7 +33,10 @@ class WirelessAdbManager {
         return port in 1..65535
     }
 
-    /** Conecta por Wi-Fi. Con [remember] en false, el dispositivo no se guarda ni se modifica en la lista. */
+    /**
+     * Conecta por Wi-Fi. Si el dispositivo responde pero [port] está cerrado, busca su puerto actual. Con [remember] en
+     * false, el dispositivo no se guarda ni se modifica en la lista.
+     */
     fun connect(
         ip: String,
         port: Int = 5555,
@@ -46,21 +53,69 @@ class WirelessAdbManager {
 
         notifications.showInfo("Wireless ADB", "Connecting to $target...", project)
 
-        return AdbCommandExecutor.instance.executeAsync(listOf("connect", target)).thenApply { result ->
-            if (result.isConnected) {
-                notifications.showInfo("Wireless ADB", "Successfully connected to $target", project)
+        return inBackground { openConnection(cleanIp, port, searchPort = true, project) }.thenApply { attempt ->
+            if (attempt.isConnected) {
+                if (remember) AdbSettingsState.instance.updatePort(cleanIp, port, attempt.port)
+                val change = attempt.portChange?.let { "\n$it" }.orEmpty()
+                notifications.showInfo("Wireless ADB", "Successfully connected to $cleanIp:${attempt.port}$change", project)
                 DeviceManagerService.instance.refreshDevices()
             } else {
                 notifications.showError(
                     "Wireless ADB Connection Failed",
-                    "Could not connect to $target:\n${result.fullOutput}" +
+                    "Could not connect to $target:\n${attempt.explanation}" +
                             if (remember) "\n\n(Target saved to previous connections)" else "",
                     project
                 )
             }
-            result
+            attempt.result
         }
     }
+
+    // ----------------- Intento de conexión -----------------
+
+    /** Resultado de conectar. [port] es el puerto que se usó, que puede no ser el pedido. */
+    private class Attempt(requestedPort: Int, val port: Int, val result: AdbCommandResult, advice: String) {
+
+        val isConnected = result.isConnected
+
+        val portChange = if (port == requestedPort) null else "The debugging port changed from $requestedPort to $port."
+
+        /** Motivo del fallo y qué comprobar. */
+        val explanation = "${result.fullOutput}\n$advice"
+    }
+
+    /** Antes de usar `adb` comprueba la red: `adb connect` tarda mucho en rendirse y no distingue los motivos. */
+    private fun openConnection(ip: String, port: Int, searchPort: Boolean, project: Project?): Attempt {
+        fun notTried(reason: String, advice: String): Attempt {
+            AdbCommandExecutor.instance.log("$ip:$port: $reason")
+            return Attempt(port, port, AdbCommandResult.notRun(reason), advice)
+        }
+
+        val state = probe.check(ip, port)
+        if (state == PortState.UNREACHABLE) return notTried("$ip does not answer.", UNREACHABLE_ADVICE)
+        val currentPort = if (state == PortState.OPEN) port else findPort(ip, port, searchPort, project)
+        if (currentPort == null) {
+            return notTried("$ip is on the network, but port $port is closed.", if (searchPort) DEBUGGING_OFF_ADVICE else SEARCH_ADVICE)
+        }
+        val result = AdbCommandExecutor.instance.executeSync(listOf("connect", "$ip:$currentPort"), CONNECT_TIMEOUT_SECONDS)
+        return Attempt(port, currentPort, result, REJECTED_ADVICE)
+    }
+
+    /** Puerto de depuración actual: el que anuncia el dispositivo o, con [search], el que se encuentre abierto. */
+    private fun findPort(ip: String, closedPort: Int, search: Boolean, project: Project?): Int? {
+        val announced = announcedPort(AdbCommandExecutor.instance.executeSync(listOf("mdns", "services")).stdout, ip)
+        // `adb` puede conservar un anuncio antiguo.
+        if (announced != null && announced != closedPort && probe.check(ip, announced) == PortState.OPEN) return announced
+        if (!search) return null
+
+        val message = "$ip is on the network, but port $closedPort is closed. Looking for its current debugging port. " +
+                "This can take up to a minute..."
+        AdbNotificationService.instance.showInfo("Wireless ADB", message, project)
+        return probe.findAdbPort(ip)
+    }
+
+    private fun <T> inBackground(action: () -> T): CompletableFuture<T> =
+        CompletableFuture.supplyAsync(action, AppExecutorUtil.getAppExecutorService())
 
     fun disconnect(target: String, project: Project? = null): CompletableFuture<AdbCommandResult> {
         val notifications = AdbNotificationService.instance
@@ -140,7 +195,7 @@ class WirelessAdbManager {
             .thenCompose { it }
             .thenApply { result ->
                 if (result.isConnected) {
-                    val message = "Device $serial successfully connected via Wi-Fi at $ip:$DEFAULT_PORT!\nYou can now unplug the USB cable."
+                    val message = "Device $serial successfully connected via Wi-Fi at $ip!\nYou can now unplug the USB cable."
                     AdbNotificationService.instance.showInfo("Wireless ADB Ready", message, project)
                 }
                 result.isConnected
@@ -157,42 +212,96 @@ class WirelessAdbManager {
         }
 
         notifications.showInfo("Wireless ADB", "Reconnecting ${saved.size} saved Wi-Fi devices...", project)
-        return reconnect(saved).thenApply { connected ->
-            notifications.showInfo("Wireless ADB", "Reconnected ${connected.size} / ${saved.size} devices.", project)
+        return reconnect(saved, searchPort = true, project).thenApply { attempts ->
+            val (connected, failed) = attempts.partition { (_, attempt) -> attempt.isConnected }
+            val summary = "Reconnected ${connected.size} / ${attempts.size} devices."
+            val changes = connected.mapNotNull { (device, attempt) -> attempt.portChange?.let { "${device.displayName}: $it" } }
+            val message = (listOf(summary) + changes + failures(failed)).joinToString("\n")
+            if (failed.isEmpty()) {
+                notifications.showInfo("Wireless ADB", message, project)
+            } else {
+                notifications.showWarning("Wireless ADB", message, project)
+            }
             DeviceManagerService.instance.refreshDevices()
             connected.size
         }
     }
 
-    /** Conecta los dispositivos guardados con reconexión automática. Si no hay ninguno, no ejecuta `adb`. */
-    fun reconnectAutoReconnectDevices(project: Project? = null): CompletableFuture<Int> =
-        reconnect(AdbSettingsState.instance.savedDevices.filter { it.autoReconnect }).thenApply { connected ->
-            if (connected.isNotEmpty()) {
-                val names = connected.joinToString { it.displayName }
-                AdbNotificationService.instance.showInfo(
-                    "Auto-Reconnect", "Auto-connected ${connected.size} device(s):\n$names", project
-                )
-                DeviceManagerService.instance.refreshDevices()
-            }
-            connected.size
-        }
+    /**
+     * Conecta los dispositivos guardados con reconexión automática. Si no hay ninguno, no ejecuta `adb`. Espera antes a
+     * que el IDE termine de iniciar o reiniciar el servidor. Con [searchPort] en false no busca los puertos que hayan
+     * cambiado: la dirección guardada puede ser hoy de otro equipo, y recorrer sus puertos lo debe pedir el usuario.
+     */
+    fun reconnectAutoReconnectDevices(project: Project? = null, searchPort: Boolean): CompletableFuture<Int> {
+        if (AdbSettingsState.instance.savedDevices.none { it.autoReconnect }) return completedFuture(0)
 
-    /** Conecta [devices] a la vez y devuelve los que respondieron. */
-    private fun reconnect(devices: List<SavedWirelessDevice>): CompletableFuture<List<SavedWirelessDevice>> {
-        val results = devices.map { AdbCommandExecutor.instance.executeAsync(listOf("connect", it.target)) }
-        return CompletableFuture.allOf(*results.toTypedArray())
-            .thenApply { devices.filterIndexed { index, _ -> results[index].join().isConnected } }
+        val delayed = CompletableFuture.delayedExecutor(ideRestartMs, TimeUnit.MILLISECONDS, AppExecutorUtil.getAppExecutorService())
+        return CompletableFuture.supplyAsync({ AdbSettingsState.instance.savedDevices.filter { it.autoReconnect } }, delayed)
+            .thenCompose { reconnect(it, searchPort, project) }
+            .thenApply { attempts ->
+                val notifications = AdbNotificationService.instance
+                val (connected, failed) = attempts.partition { (_, attempt) -> attempt.isConnected }
+                if (connected.isNotEmpty()) {
+                    val names = connected.joinToString { (device, attempt) -> device.copy(port = attempt.port).displayName }
+                    notifications.showInfo("Auto-Reconnect", "Auto-connected ${connected.size} device(s):\n$names", project)
+                    DeviceManagerService.instance.refreshDevices()
+                }
+                if (failed.isNotEmpty()) {
+                    notifications.showWarning("Auto-Reconnect", failures(failed).joinToString("\n"), project)
+                }
+                connected.size
+            }
     }
 
-    /** `adb connect` puede terminar con código 0 sin haber conectado. */
-    private val AdbCommandResult.isConnected: Boolean
-        get() = isSuccess && "connected to" in stdout
+    private fun failures(failed: List<Pair<SavedWirelessDevice, Attempt>>): List<String> =
+        failed.map { (device, attempt) -> "${device.displayName}: ${attempt.explanation}" }
+
+    /** Conecta [devices] a la vez, guarda los puertos que hayan cambiado y devuelve el resultado de cada uno. */
+    private fun reconnect(
+        devices: List<SavedWirelessDevice>,
+        searchPort: Boolean,
+        project: Project?
+    ): CompletableFuture<List<Pair<SavedWirelessDevice, Attempt>>> {
+        val attempts = devices.map { device ->
+            inBackground {
+                val attempt = openConnection(device.ip, device.port, searchPort, project)
+                if (attempt.isConnected) AdbSettingsState.instance.updatePort(device.ip, device.port, attempt.port)
+                device to attempt
+            }
+        }
+        return CompletableFuture.allOf(*attempts.toTypedArray()).thenApply { attempts.map { it.join() } }
+    }
 
     companion object {
+        /** `adb connect` puede terminar con código 0 sin haber conectado. */
+        private val AdbCommandResult.isConnected: Boolean
+            get() = isSuccess && "connected to" in stdout
+
         private const val PAIRING_TITLE = "Wireless ADB Pairing"
         private const val AUTO_TITLE = "Auto Wi-Fi Connect"
         private const val DEFAULT_PORT = 5555
         private const val RESTART_DELAY_MS = 1200L
+
+        /**
+         * Android Studio detecta que el servidor se ha reiniciado y vuelve a reiniciarlo: tarda entre 5 y 6 s en total.
+         * Las conexiones abiertas antes se pierden.
+         */
+        private const val IDE_RESTART_MS = 8000L
+
+        /** En Windows, `adb connect` tarda unos 21 s en rendirse. Con un límite menor no llega a decir el motivo. */
+        private const val CONNECT_TIMEOUT_SECONDS = 30L
+
+        private const val UNREACHABLE_ADVICE = "Check that the device is on, with Wi-Fi active, and on the same network " +
+                "as this computer. Its IP address may also have changed: the 'Wireless debugging' screen shows it."
+        private const val DEBUGGING_OFF_ADVICE = "No debugging port was found. Turn on 'Developer options' > 'Wireless " +
+                "debugging' on the device. On Android 10 or earlier, connect it by USB and click 'USB \u2192 Wi-Fi'."
+        private const val SEARCH_ADVICE = "Its port changed or 'Wireless debugging' is off. Choose the device in 'Saved " +
+                "Connections' to look for its current port."
+        private const val REJECTED_ADVICE = "The device did not accept the connection. Accept the prompt on its screen, if " +
+                "there is one, or pair it again in 'Connect Wi-Fi...' > 'Pair (Android 11+)'."
+
+        /** Línea de `adb mdns services`: nombre, servicio y dirección. El puerto de emparejamiento no sirve para conectar. */
+        private val ANNOUNCED = Regex("""\s_adb(?:-tls-connect)?\._tcp\.?\s+([0-9.]+):(\d+)""")
 
         private val ADDRESS = Regex("""\binet ([0-9.]+)/""")
         private val ROUTE = Regex("""\bdev (\S+).*\bsrc ([0-9.]+)""")
@@ -206,6 +315,9 @@ class WirelessAdbManager {
             listOf("getprop", "dhcp.wlan0.ipaddress") to { it.trim() },
             listOf("ip", "route") to ::ipFromRoutes
         )
+
+        internal fun announcedPort(services: String, ip: String): Int? =
+            ANNOUNCED.findAll(services).firstOrNull { it.groupValues[1] == ip }?.groupValues?.get(2)?.toIntOrNull()
 
         internal fun ipFromAddress(output: String): String? = ADDRESS.find(output)?.groupValues?.get(1)
 

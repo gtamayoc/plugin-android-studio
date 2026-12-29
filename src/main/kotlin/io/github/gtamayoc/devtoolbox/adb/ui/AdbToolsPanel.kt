@@ -87,6 +87,7 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
     private val deviceTable = JBTable(deviceTableModel).apply {
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
         rowHeight = 24
+        emptyText.text = "No devices. Turn on USB or wireless debugging on the device."
     }
 
     /** Dispositivos que muestra la tabla: solo se reconstruye si cambian. */

@@ -6,6 +6,7 @@ import com.intellij.testFramework.replaceService
 import io.github.gtamayoc.devtoolbox.adb.actions.RestartAdbServerAction
 import io.github.gtamayoc.devtoolbox.adb.service.AdbCommandExecutor
 import io.github.gtamayoc.devtoolbox.adb.service.AdbServerManager
+import io.github.gtamayoc.devtoolbox.adb.service.PortState
 import io.github.gtamayoc.devtoolbox.adb.service.ProcessOutput
 
 class AdbServerRestartTest : AdbPlatformTestCase() {
@@ -30,6 +31,36 @@ class AdbServerRestartTest : AdbPlatformTestCase() {
         assertEquals(listOf(listOf("kill-server"), listOf("start-server"), listOf("connect", WIFI_SERIAL)), commands().map { it.args })
         assertTrue(deviceQueries() > 0)
         assertTrue(notices().any { "restarted successfully" in it })
+    }
+
+    /** Android Studio vuelve a reiniciar el servidor por su cuenta y cierra lo que se haya conectado antes. */
+    fun testDeviceIsReconnectedAfterTheIdeRestartsTheServerAgain() {
+        useWirelessManager(ideRestartMs = 600)
+        state.saveDevice("192.168.1.50", autoReconnect = true)
+        var ideRestart = Long.MAX_VALUE
+        var connection = 0L
+        respond = { args ->
+            if (args.first() == "start-server") ideRestart = System.nanoTime() + 300_000_000
+            if (args.first() == "connect") connection = System.nanoTime()
+            ProcessOutput(0, "connected to ${args.last()}")
+        }
+
+        assertTrue(await(server.restartServer(project)))
+
+        waitUntil("No se reconectó el dispositivo") { notices().any { it.startsWith("Auto-Reconnect") } }
+        assertTrue("La conexión se perdió con el segundo reinicio", connection > ideRestart)
+    }
+
+    /** Reiniciar el servidor lo pide el usuario, así que también se busca el puerto. */
+    fun testChangedPortIsFoundAfterRestarting() {
+        state.saveDevice("192.168.1.50", 36095, autoReconnect = true)
+        portState = { if (it == 40393) PortState.OPEN else PortState.CLOSED }
+        debuggingPort = 40393
+        respond = { args -> ProcessOutput(0, "connected to ${args.last()}") }
+
+        await(server.restartServer(project))
+
+        waitUntil("No se encontró el puerto") { state.savedDevices.single().port == 40393 }
     }
 
     fun testFailureIsReportedAndNothingIsReconnected() {
