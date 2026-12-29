@@ -25,9 +25,9 @@ Then turn on **Settings → Advanced Security → Private vulnerability reportin
 
 ## Release a version
 
-Replace `1.1.0` with the new version. The branches are explained in [CONTRIBUTING.md](../CONTRIBUTING.md#branches-and-commits).
+Replace `1.2.0` with the new version. The branches are explained in [CONTRIBUTING.md](../CONTRIBUTING.md#branches-and-commits).
 
-1. Create the release branch: `git switch -c release/1.1.0 develop`.
+1. Create the release branch: `git switch -c release/1.2.0 develop`.
 2. Change `version` in `build.gradle.kts`, the ZIP file name in `README.md` and `README.es.md`, the example in
    `.github/ISSUE_TEMPLATE/bug_report.yml` and the version on this page.
 3. In `CHANGELOG.md`, move the **Unreleased** changes to a section for the new version, and update the links at the end. The
@@ -38,19 +38,19 @@ Replace `1.1.0` with the new version. The branches are explained in [CONTRIBUTIN
 
    ```bash
    git switch main
-   git merge --no-ff release/1.1.0
-   git tag -a v1.1.0 -m "Dev Toolbox 1.1.0"
+   git merge --no-ff release/1.2.0
+   git tag -a v1.2.0 -m "Dev Toolbox 1.2.0"
    git switch develop
    git merge --no-ff main
-   git branch -d release/1.1.0
-   git push --atomic origin main develop v1.1.0
+   git branch -d release/1.2.0
+   git push --atomic origin main develop v1.2.0
    ```
 
-6. On `main`, run `./gradlew buildPlugin`. On GitHub, open **Releases → Draft a new release**, choose the `v1.1.0` tag, paste
-   the changelog section and attach `build/distributions/dev-toolbox-1.1.0.zip`. With GitHub CLI:
+6. On `main`, run `./gradlew buildPlugin`. On GitHub, open **Releases → Draft a new release**, choose the `v1.2.0` tag, paste
+   the changelog section and attach `build/distributions/dev-toolbox-1.2.0.zip`. With GitHub CLI:
 
    ```bash
-   gh release create v1.1.0 build/distributions/dev-toolbox-1.1.0.zip --title "Dev Toolbox 1.1.0"
+   gh release create v1.2.0 build/distributions/dev-toolbox-1.2.0.zip --title "Dev Toolbox 1.2.0"
    ```
 
 ## Publish on JetBrains Marketplace
