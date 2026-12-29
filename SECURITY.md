@@ -22,7 +22,7 @@ details.
 GitHub Actions builds each release and signs a proof of its origin. To check a ZIP with [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify dev-toolbelt-1.2.2.zip --repo gtamayoc/plugin-android-studio
+gh attestation verify dev-toolbelt-1.2.3.zip --repo gtamayoc/plugin-android-studio
 ```
 
 ## What the plugin accesses
