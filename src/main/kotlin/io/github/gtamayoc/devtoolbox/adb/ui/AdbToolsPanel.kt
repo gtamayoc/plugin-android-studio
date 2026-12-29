@@ -52,17 +52,22 @@ import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.popup.JBPopupFactory
+import com.intellij.ui.IdeBorderFactory
 import com.intellij.ui.JBColor
+import com.intellij.ui.OnePixelSplitter
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBTextArea
 import com.intellij.ui.components.JBTextField
 import com.intellij.ui.table.JBTable
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.WrapLayout
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Dimension
 import java.awt.FlowLayout
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.awt.event.FocusAdapter
 import java.awt.event.FocusEvent
 import java.awt.event.HierarchyEvent
@@ -71,7 +76,6 @@ import javax.swing.BoxLayout
 import javax.swing.Icon
 import javax.swing.JButton
 import javax.swing.JPanel
-import javax.swing.JSplitPane
 import javax.swing.JTextField
 import javax.swing.ListSelectionModel
 import javax.swing.table.DefaultTableModel
@@ -114,6 +118,7 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
 
     private val serverStatusLabel = JBLabel("ADB Server: Checking...").apply {
         font = JBUI.Fonts.label().deriveFont(12f)
+        border = JBUI.Borders.emptyRight(8)
     }
 
     private val unhideDevicesBtn = JButton("Unhide Devices", AllIcons.Actions.Show)
@@ -126,20 +131,20 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         val topToolbar = createTopToolbar()
 
         // Device section & App actions
-        val mainControlsPanel = JPanel().apply {
-            layout = BoxLayout(this, BoxLayout.Y_AXIS)
-            add(topToolbar)
-            add(createDeviceSection())
-            add(createAppActionSection())
+        val mainControlsPanel = JPanel(BorderLayout()).apply {
+            add(topToolbar, BorderLayout.NORTH)
+            add(createDeviceSection(), BorderLayout.CENTER)
+            add(createAppActionSection(), BorderLayout.SOUTH)
         }
 
         // Console section
         val consolePanel = createConsoleSection()
 
         // Split pane
-        val splitPane = JSplitPane(JSplitPane.VERTICAL_SPLIT, mainControlsPanel, consolePanel).apply {
-            resizeWeight = 0.55
-            border = null
+        val splitPane = OnePixelSplitter(true, 0.6f).apply {
+            setHonorComponentsMinimumSize(true)
+            firstComponent = mainControlsPanel
+            secondComponent = consolePanel
         }
 
         add(splitPane, BorderLayout.CENTER)
@@ -173,17 +178,12 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
     internal fun visibilityChanged(visible: Boolean) = DeviceManagerService.instance.setPanelVisible(this, visible)
 
     private fun createTopToolbar(): JPanel {
-        val panel = JPanel(BorderLayout()).apply {
+        val panel = ButtonRow(4, 2).apply {
             border = BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, JBColor.border()),
-                JBUI.Borders.empty(4, 6)
+                JBUI.Borders.empty(2, 0, 4, 0)
             )
         }
-
-        val statusPanel = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0))
-        statusPanel.add(serverStatusLabel)
-
-        val actionsPanel = JPanel(FlowLayout(FlowLayout.RIGHT, 4, 0))
 
         val restartBtn = JButton("Restart Server", AllIcons.Actions.Restart).apply {
             toolTipText = "Kill and restart local ADB daemon"
@@ -211,6 +211,7 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         val addSavedBtn = JButton(AllIcons.General.Add).apply {
             toolTipText = "Add new device to saved Wi-Fi catalog"
             preferredSize = Dimension(28, 24)
+            minimumSize = preferredSize
             addActionListener {
                 AddSavedDeviceDialog(project).show()
             }
@@ -219,6 +220,7 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         val deleteSavedBtn = JButton(AllIcons.General.Remove).apply {
             toolTipText = "Delete a device from saved Wi-Fi catalog"
             preferredSize = Dimension(28, 24)
+            minimumSize = preferredSize
             addActionListener { showDeleteSavedMenu(this) }
         }
 
@@ -235,16 +237,14 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
             }
         }
 
-        actionsPanel.add(restartBtn)
-        actionsPanel.add(autoUsbWifiBtn)
-        actionsPanel.add(connectWifiBtn)
-        actionsPanel.add(addSavedBtn)
-        actionsPanel.add(deleteSavedBtn)
-        actionsPanel.add(savedDevicesMenuBtn)
-        actionsPanel.add(refreshBtn)
-
-        panel.add(statusPanel, BorderLayout.WEST)
-        panel.add(actionsPanel, BorderLayout.EAST)
+        panel.add(serverStatusLabel)
+        panel.add(restartBtn)
+        panel.add(autoUsbWifiBtn)
+        panel.add(connectWifiBtn)
+        panel.add(addSavedBtn)
+        panel.add(deleteSavedBtn)
+        panel.add(savedDevicesMenuBtn)
+        panel.add(refreshBtn)
         return panel
     }
 
@@ -294,16 +294,18 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
 
     private fun createDeviceSection(): JPanel {
         val panel = JPanel(BorderLayout()).apply {
-            border = BorderFactory.createTitledBorder("Connected Devices")
+            border = IdeBorderFactory.createTitledBorder("Connected Devices", false)
         }
 
         val scrollPane = JBScrollPane(deviceTable).apply {
             preferredSize = Dimension(300, 105)
+            // En una ventana estrecha, los botones ocupan más líneas: la tabla conserva al menos tres dispositivos.
+            minimumSize = Dimension(100, 105)
         }
         panel.add(scrollPane, BorderLayout.CENTER)
 
         // Device action bar
-        val deviceActionBar = JPanel(FlowLayout(FlowLayout.LEFT, 6, 2))
+        val deviceActionBar = ButtonRow(6, 2)
 
         val disconnectOrRemoveBtn = JButton("Disconnect / Remove", AllIcons.Actions.Cancel).apply {
             toolTipText = "Disconnect active Wi-Fi device or hide USB/emulator from active list"
@@ -385,11 +387,11 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
     private fun createAppActionSection(): JPanel {
         val panel = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
-            border = BorderFactory.createTitledBorder("App Actions & Tools")
+            border = IdeBorderFactory.createTitledBorder("App Actions and Tools", false)
         }
 
         // Package row
-        val pkgRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 2))
+        val pkgRow = ButtonRow(4, 2)
         pkgRow.add(JBLabel("Target Package:"))
         pkgRow.add(packageField)
 
@@ -446,7 +448,7 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         panel.add(pkgRow)
 
         // Primary Buttons row
-        val btnRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 3))
+        val btnRow = ButtonRow(4, 3)
 
         val startBtn = JButton("Start App").apply {
             toolTipText = "Launch main activity with automatic component resolution"
@@ -608,7 +610,7 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
 
     private fun createConsoleSection(): JPanel {
         val panel = JPanel(BorderLayout()).apply {
-            border = BorderFactory.createTitledBorder("Output Console")
+            border = IdeBorderFactory.createTitledBorder("Output Console", false)
         }
 
         val scrollPane = JBScrollPane(consoleTextArea)
@@ -718,4 +720,16 @@ internal fun fillIfUnchanged(field: JTextField, previousText: String, detected: 
     if (field.text != previousText && field.text != detected) return false
     field.text = detected
     return true
+}
+
+/**
+ * Fila de botones que pasa a la línea siguiente los que no caben. Su alto depende del ancho, que solo se conoce después de
+ * colocarla: al cambiar, hay que volver a repartir el espacio de la ventana.
+ */
+private class ButtonRow(hgap: Int, vgap: Int) : JPanel(WrapLayout(FlowLayout.LEFT, hgap, vgap)) {
+    init {
+        addComponentListener(object : ComponentAdapter() {
+            override fun componentResized(e: ComponentEvent) = revalidate()
+        })
+    }
 }
