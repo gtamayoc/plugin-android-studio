@@ -52,6 +52,19 @@ class TcpDeviceProbeTest {
         }
     }
 
+    /** El puerto de `adb` está en el segundo grupo: no se llega a él si el primero agota el tiempo. */
+    @Test
+    fun searchStopsWhenItsTimeIsOver() {
+        // Acepta la conexión, pero nunca contesta.
+        val silent = ServerSocket(0, 8, InetAddress.getByName(IP)).also { servers += it }.localPort
+        val adb = listen("CNXN")
+        val closed = closedPort()
+        val ports = listOf(silent) + List(1000) { closed } + adb
+
+        assertEquals(adb, TcpDeviceProbe.findAdbPort(IP, ports))
+        assertNull(TcpDeviceProbe.findAdbPort(IP, ports, timeoutMs = 1000))
+    }
+
     private companion object {
         const val IP = "127.0.0.1"
     }

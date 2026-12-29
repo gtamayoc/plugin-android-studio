@@ -19,7 +19,7 @@ campos pueden variar un poco en la web.
 ## Antes de empezar
 
 - [ ] La versión está en [Releases](https://github.com/gtamayoc/plugin-android-studio/releases). La primera que se sube es la
-  **1.2.2**: las anteriores llevan un correo que no funciona y que Marketplace mostraría.
+  **1.2.3**: las anteriores a la 1.2.2 llevan un correo que no funciona y que Marketplace mostraría.
 - [ ] El ZIP descargado de Releases se ha instalado con **Settings → Plugins → ⚙ → Install Plugin from Disk...** y se ha probado
   con un dispositivo real: conectar, desconectar y reconectar.
 - [ ] Hay un correo de contacto que funciona y que puede ser público.
@@ -45,7 +45,7 @@ campos pueden variar un poco en la web.
 
 | Campo | Valor |
 |---|---|
-| Plugin file | `dev-toolbelt-1.2.2.zip`, descargado de Releases |
+| Plugin file | `dev-toolbelt-1.2.3.zip`, descargado de Releases |
 | License | MIT |
 | Source code URL | `https://github.com/gtamayoc/plugin-android-studio` |
 | Tags | `Android`, `Debugging`, `Tools Integration` |

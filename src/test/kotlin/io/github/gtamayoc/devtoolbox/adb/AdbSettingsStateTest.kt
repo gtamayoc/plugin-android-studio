@@ -54,6 +54,20 @@ class AdbSettingsStateTest {
         assertTrue(state.savedDevices.last().autoReconnect)
     }
 
+    /** Al escribir mal el puerto de un dispositivo guardado se crea otra entrada, que después toma el puerto correcto. */
+    @Test
+    fun testUpdatedPortKeepsTheNameAndAutoReconnectOfTheReplacedDevice() {
+        val state = AdbSettingsState()
+        state.saveDevice("192.168.1.75", 5555, "Phone", autoReconnect = true)
+        state.saveDevice("192.168.1.75", 5556, autoReconnect = false)
+
+        state.updatePort("192.168.1.75", 5556, 5555)
+
+        val saved = state.savedDevices.single()
+        assertEquals("Phone (192.168.1.75:5555)", saved.displayName)
+        assertTrue(saved.autoReconnect)
+    }
+
     @Test
     fun testAutoReconnectCanBeDisabled() {
         val state = AdbSettingsState()
