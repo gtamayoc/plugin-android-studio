@@ -201,6 +201,20 @@ class WirelessConnectionTest : AdbPlatformTestCase() {
         assertTrue(notices().last(), "changed from 36095 to 40393" in notices().last())
     }
 
+    /** Las versiones anteriores guardaban otra entrada cada vez que cambiaba el puerto. */
+    fun testOldEntriesOfADeviceAreMergedWithoutLosingItsData() {
+        state.saveDevice("192.168.1.50", 36095, "Phone", autoReconnect = true)
+        state.saveDevice("192.168.1.50", 41111)
+        portState = { if (it == 40393) PortState.OPEN else PortState.CLOSED }
+        debuggingPort = 40393
+
+        assertEquals(2, await(manager.reconnectAllSavedDevices(project)))
+
+        val saved = state.savedDevices.single()
+        assertEquals("Phone (192.168.1.50:40393)", saved.displayName)
+        assertTrue(saved.autoReconnect)
+    }
+
     /** El puerto que anuncia el dispositivo evita la búsqueda, salvo que el anuncio sea antiguo. */
     fun testAnnouncedPortIsUsedIfItIsOpen() {
         fun announce(port: Int): (List<String>) -> ProcessOutput = { args ->

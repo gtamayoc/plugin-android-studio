@@ -18,7 +18,7 @@ Copy the texts as they are: JetBrains requires the plugin page to be in English.
 ## Before you start
 
 - [ ] The version is in [Releases](https://github.com/gtamayoc/plugin-android-studio/releases). The first one to upload is
-  **1.2.2**: earlier versions have an email that does not work and that Marketplace would show.
+  **1.2.3**: versions before 1.2.2 have an email that does not work and that Marketplace would show.
 - [ ] The ZIP downloaded from Releases was installed with **Settings → Plugins → ⚙ → Install Plugin from Disk...** and tried with a
   real device: connect, disconnect and reconnect.
 - [ ] There is a contact email that works and can be public.
@@ -44,7 +44,7 @@ Copy the texts as they are: JetBrains requires the plugin page to be in English.
 
 | Field | Value |
 |---|---|
-| Plugin file | `dev-toolbelt-1.2.2.zip`, downloaded from Releases |
+| Plugin file | `dev-toolbelt-1.2.3.zip`, downloaded from Releases |
 | License | MIT |
 | Source code URL | `https://github.com/gtamayoc/plugin-android-studio` |
 | Tags | `Android`, `Debugging`, `Tools Integration` |

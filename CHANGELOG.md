@@ -6,6 +6,19 @@ All notable changes to Dev Toolbelt are listed here. The format is based on
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-29
+
+### Changed
+
+- The search for the current debugging port stops after about a minute. A device that accepts connections on every port could
+  make it last for hours.
+- The security policy and the user agreement describe that search.
+
+### Fixed
+
+- When the plugin updated the port of a saved device and there was another entry with the new port, that entry was deleted with
+  its name and its auto-reconnect setting. The device now keeps auto-reconnect, and the name if it did not have its own.
+
 ## [1.2.2] - 2026-12-29
 
 ### Changed
@@ -118,7 +131,8 @@ First version.
 - The Wi-Fi pairing code is hidden in the console, history and error messages.
 - Text sent to the device is quoted, so the device shell does not interpret it.
 
-[Unreleased]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.2...develop
+[Unreleased]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.3...develop
+[1.2.3]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/gtamayoc/plugin-android-studio/compare/v1.1.0...v1.2.0

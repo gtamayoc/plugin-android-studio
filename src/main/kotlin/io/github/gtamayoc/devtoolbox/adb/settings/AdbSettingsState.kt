@@ -89,12 +89,21 @@ class AdbSettingsState : PersistentStateComponent<AdbSettingsState> {
         savedDevices = (listOf(device) + others).take(MAX_SAVED_DEVICES)
     }
 
-    /** Cambia el puerto de un dispositivo guardado. Si ya había otro con el puerto nuevo, solo queda este. */
+    /**
+     * Cambia el puerto de un dispositivo guardado. Si ya había otro con el puerto nuevo, solo queda este, que conserva del
+     * otro el nombre, si no tenía uno propio, y la reconexión automática.
+     */
     @Synchronized
     fun updatePort(ip: String, oldPort: Int, newPort: Int) {
-        if (oldPort == newPort || savedDevices.none { it.ip == ip && it.port == oldPort }) return
-        savedDevices = savedDevices.filterNot { it.ip == ip && it.port == newPort }
-            .map { if (it.ip == ip && it.port == oldPort) it.copy(port = newPort) else it }
+        if (oldPort == newPort) return
+        val moved = savedDevices.find { it.ip == ip && it.port == oldPort } ?: return
+        val replaced = savedDevices.find { it.ip == ip && it.port == newPort }
+        val updated = moved.copy(
+            port = newPort,
+            name = moved.name.ifBlank { replaced?.name.orEmpty() },
+            autoReconnect = moved.autoReconnect || replaced?.autoReconnect == true
+        )
+        savedDevices = savedDevices.filterNot { it === replaced }.map { if (it === moved) updated else it }
     }
 
     @Synchronized
