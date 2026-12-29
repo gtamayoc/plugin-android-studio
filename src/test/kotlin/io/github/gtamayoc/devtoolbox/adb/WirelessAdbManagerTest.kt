@@ -3,7 +3,7 @@ package io.github.gtamayoc.devtoolbox.adb
 import io.github.gtamayoc.devtoolbox.adb.service.WirelessAdbManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,20 +57,20 @@ class WirelessAdbManagerTest {
                    valid_lft forever preferred_lft forever
         """.trimIndent()
 
-        val match = Regex("""inet\s+([0-9.]+)/\d+""").find(wlan0Output)
-        assertNotNull(match)
-        val extractedIp = match!!.groupValues[1]
-        assertEquals("192.168.10.45", extractedIp)
-        assertTrue(manager.isValidIp(extractedIp))
+        assertEquals("192.168.10.45", WirelessAdbManager.ipFromAddress(wlan0Output))
+        assertNull(WirelessAdbManager.ipFromAddress("28: wlan0: <BROADCAST,MULTICAST> mtu 1500 state DOWN"))
     }
 
     @Test
     fun testIpExtractionFromRouteOutput() {
-        val routeOutput = "default via 192.168.1.1 dev wlan0 proto dhcp src 192.168.1.88 metric 100"
-        val match = Regex("""src\s+([0-9.]+)""").find(routeOutput)
-        assertNotNull(match)
-        val extractedIp = match!!.groupValues[1]
-        assertEquals("192.168.1.88", extractedIp)
-        assertTrue(manager.isValidIp(extractedIp))
+        val mobile = "10.20.30.0/24 dev rmnet_data0 proto kernel scope link src 10.20.30.4"
+        val vpn = "10.8.0.0/24 dev tun0 proto kernel scope link src 10.8.0.2"
+        val ethernet = "192.168.7.0/24 dev eth0 proto kernel scope link src 192.168.7.9"
+        val wifi = "192.168.1.0/24 dev wlan1 proto kernel scope link src 192.168.1.88 metric 100"
+
+        assertEquals("192.168.1.88", WirelessAdbManager.ipFromRoutes(listOf(mobile, vpn, ethernet, wifi).joinToString("\n")))
+        assertEquals("192.168.7.9", WirelessAdbManager.ipFromRoutes(listOf(mobile, ethernet).joinToString("\n")))
+        assertNull(WirelessAdbManager.ipFromRoutes("$mobile\n$vpn"))
+        assertNull(WirelessAdbManager.ipFromRoutes("default via 192.168.1.1 dev wlan0"))
     }
 }

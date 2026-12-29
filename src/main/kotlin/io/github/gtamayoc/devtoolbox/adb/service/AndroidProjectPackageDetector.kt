@@ -1,132 +1,19 @@
 package io.github.gtamayoc.devtoolbox.adb.service
 
-import com.intellij.facet.FacetManager
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.module.ModuleManager
+import io.github.gtamayoc.devtoolbox.adb.model.isValidPackageName
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.Computable
 import java.io.File
 
-data class DetectedPackageInfo(
-    val primaryPackage: String,
-    val candidatePackages: List<String> = emptyList(),
-    val source: String = "unknown"
-)
+data class DetectedPackageInfo(val primaryPackage: String, val candidatePackages: List<String>)
 
 object AndroidProjectPackageDetector {
 
-    /**
-     * Detects package names for an open Android Studio project.
-     * Tries live Android Studio project model first, then scans project files prioritizing
-     * the Android application module (com.android.application).
-     */
+    private val COMMENTED_LINE = Regex("""(?m)^\s*//.*$""")
+
+    /** Busca el paquete en los archivos del proyecto. Lee varios archivos: se llama en segundo plano. */
     fun detect(project: Project?): DetectedPackageInfo? {
         if (project == null || project.isDisposed) return null
-
-        // Strategy 1: Android Studio Live Project Model via Reflection
-        // Se llama en segundo plano: el modelo del proyecto necesita una acción de lectura.
-        val fromModel = ApplicationManager.getApplication().runReadAction(Computable {
-            if (project.isDisposed) null else detectFromAndroidStudioModel(project)
-        })
-        if (fromModel != null && fromModel.primaryPackage.isNotBlank()) {
-            return fromModel
-        }
-
-        // Strategy 2: File-based scanning of project directory
-        val basePath = project.basePath ?: return null
-        val baseDir = File(basePath)
-        if (!baseDir.exists() || !baseDir.isDirectory) return null
-
-        return detectFromProjectFiles(baseDir)
-    }
-
-    /**
-     * Inspects Android Studio's in-memory project model via reflection
-     * (GradleAndroidModel / AndroidFacet).
-     */
-    fun detectFromAndroidStudioModel(project: Project): DetectedPackageInfo? {
-        try {
-            val moduleManager = ModuleManager.getInstance(project)
-            val modules = moduleManager.modules
-            val candidates = mutableListOf<String>()
-            var primaryAppId: String? = null
-
-            for (module in modules) {
-                val facetManager = FacetManager.getInstance(module)
-                val facets = facetManager.allFacets
-                val androidFacet = facets.firstOrNull {
-                    it.javaClass.name.contains("AndroidFacet") ||
-                            it.typeId.toString().contains("android", ignoreCase = true) ||
-                            it.name.equals("Android", ignoreCase = true)
-                } ?: continue
-
-                // Check GradleAndroidModel
-                val modelClass = try {
-                    Class.forName("com.android.tools.idea.gradle.project.model.GradleAndroidModel")
-                } catch (_: Throwable) {
-                    try {
-                        Class.forName("com.android.tools.idea.model.AndroidModel")
-                    } catch (_: Throwable) {
-                        null
-                    }
-                }
-
-                if (modelClass != null) {
-                    val getMethod = modelClass.methods.firstOrNull {
-                        it.name == "get" && it.parameterCount == 1
-                    }
-                    val modelInstance = try {
-                        getMethod?.invoke(null, androidFacet) ?: getMethod?.invoke(null, module)
-                    } catch (_: Throwable) {
-                        null
-                    }
-
-                    if (modelInstance != null) {
-                        // Extract applicationId
-                        val getAppIdMethod = modelInstance.javaClass.methods.firstOrNull {
-                            it.name == "getApplicationId" && it.parameterCount == 0
-                        }
-                        val appId = getAppIdMethod?.invoke(modelInstance) as? String
-
-                        // Extract allApplicationIds
-                        val getAllAppIdsMethod = modelInstance.javaClass.methods.firstOrNull {
-                            it.name == "getAllApplicationIds" && it.parameterCount == 0
-                        }
-                        val allAppIds = (getAllAppIdsMethod?.invoke(modelInstance) as? Collection<*>)
-                            ?.mapNotNull { it?.toString()?.trim() } ?: emptyList()
-
-                        // Check project type if available
-                        val getProjectTypeMethod = modelInstance.javaClass.methods.firstOrNull {
-                            it.name == "getProjectType" && it.parameterCount == 0
-                        }
-                        val projectType = getProjectTypeMethod?.invoke(modelInstance)?.toString()
-
-                        if (!appId.isNullOrBlank()) {
-                            candidates.addAll(allAppIds)
-                            candidates.add(appId)
-                            if (primaryAppId == null ||
-                                module.name.equals("app", ignoreCase = true) ||
-                                projectType?.contains("APP", ignoreCase = true) == true
-                            ) {
-                                primaryAppId = appId
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (!primaryAppId.isNullOrBlank()) {
-                val distinctCandidates = (listOf(primaryAppId) + candidates).distinct().filter { it.isNotBlank() }
-                return DetectedPackageInfo(
-                    primaryPackage = primaryAppId,
-                    candidatePackages = distinctCandidates,
-                    source = "AndroidStudioModel"
-                )
-            }
-        } catch (_: Throwable) {
-            // Graceful fallback to file parsing
-        }
-        return null
+        return project.basePath?.let { detectFromProjectFiles(File(it)) }
     }
 
     /**
@@ -205,12 +92,8 @@ object AndroidProjectPackageDetector {
                     candidates.add(bestModule.namespace)
                 }
 
-                val distinctCandidates = candidates.distinct().filter { it.isNotBlank() }
-                return DetectedPackageInfo(
-                    primaryPackage = baseId,
-                    candidatePackages = distinctCandidates,
-                    source = "ProjectFiles:${bestModule.file.parentFile?.name ?: "app"}"
-                )
+                val distinctCandidates = candidates.distinct().filter(::isValidPackageName)
+                return DetectedPackageInfo(primaryPackage = baseId, candidatePackages = distinctCandidates)
             }
         }
 
@@ -218,14 +101,9 @@ object AndroidProjectPackageDetector {
         for (manifest in manifestFiles) {
             try {
                 val text = manifest.readText()
-                val pkgMatch = Regex("""package\s*=\s*["']([^"'\s]+)["']""").find(text)
-                if (pkgMatch != null) {
-                    val pkg = pkgMatch.groupValues[1]
-                    return DetectedPackageInfo(
-                        primaryPackage = pkg,
-                        candidatePackages = listOf("$pkg.debug", pkg).distinct(),
-                        source = "AndroidManifest"
-                    )
+                val pkg = Regex("""package\s*=\s*["']([^"'\s]+)["']""").find(text)?.groupValues?.get(1)
+                if (pkg != null && isValidPackageName(pkg)) {
+                    return DetectedPackageInfo(primaryPackage = pkg, candidatePackages = listOf("$pkg.debug", pkg))
                 }
             } catch (_: Exception) {
             }
@@ -235,7 +113,6 @@ object AndroidProjectPackageDetector {
     }
 
     private data class ParsedModule(
-        val file: File,
         val isApplication: Boolean,
         val isAppDir: Boolean,
         val applicationId: String?,
@@ -245,22 +122,21 @@ object AndroidProjectPackageDetector {
 
     private fun parseBuildFile(file: File): ParsedModule? {
         try {
-            val content = file.readText()
-            val isAppPlugin = content.contains("com.android.application") ||
-                    content.contains("android.application") ||
-                    content.contains("apply plugin: 'com.android.application'") ||
-                    content.contains("apply plugin: \"com.android.application\"")
+            // Es habitual conservar comentado el `applicationId` anterior.
+            val content = file.readText().replace(COMMENTED_LINE, "")
+            // También reconoce el alias del catálogo de versiones: `libs.plugins.android.application`.
+            val isAppPlugin = "android.application" in content
 
             val dirName = file.parentFile?.name?.lowercase() ?: ""
             val isAppDir = dirName == "app" || dirName == "mobile" || dirName == "androidapp" || dirName == "pos"
 
-            val appId = extractValue(content, "applicationId")
-            val namespace = extractValue(content, "namespace")
-            val suffixes = extractAllValues(content, "applicationIdSuffix")
+            // Un proyecto ajeno puede contener cualquier texto: solo se aceptan nombres de paquete.
+            val appId = extractValues(content, "applicationId").firstOrNull()?.takeIf(::isValidPackageName)
+            val namespace = extractValues(content, "namespace").firstOrNull()?.takeIf(::isValidPackageName)
+            val suffixes = extractValues(content, "applicationIdSuffix")
 
             if (isAppPlugin || isAppDir || appId != null || namespace != null) {
                 return ParsedModule(
-                    file = file,
                     isApplication = isAppPlugin || appId != null,
                     isAppDir = isAppDir,
                     applicationId = appId,
@@ -273,34 +149,9 @@ object AndroidProjectPackageDetector {
         return null
     }
 
-    fun extractValue(content: String, keyword: String): String? {
-        val regexes = listOf(
-            Regex("""$keyword\s*=\s*["']([^"'\s]+)["']"""),
-            Regex("""$keyword\s+["']([^"'\s]+)["']"""),
-            Regex("""$keyword\s*\(\s*["']([^"'\s]+)["']\s*\)""")
-        )
-        for (r in regexes) {
-            val m = r.find(content)
-            if (m != null) return m.groupValues[1].trim()
-        }
-        return null
-    }
-
-    fun extractAllValues(content: String, keyword: String): List<String> {
-        val regexes = listOf(
-            Regex("""$keyword\s*=\s*["']([^"'\s]+)["']"""),
-            Regex("""$keyword\s+["']([^"'\s]+)["']"""),
-            Regex("""$keyword\s*\(\s*["']([^"'\s]+)["']\s*\)""")
-        )
-        val results = mutableListOf<String>()
-        for (r in regexes) {
-            for (m in r.findAll(content)) {
-                val v = m.groupValues[1].trim()
-                if (v.isNotEmpty() && !results.contains(v)) {
-                    results.add(v)
-                }
-            }
-        }
-        return results
-    }
+    /** Valores de [keyword] en un archivo Gradle: `clave = "valor"`, `clave "valor"` o `clave("valor")`. */
+    private fun extractValues(content: String, keyword: String): List<String> =
+        listOf("""\s*=\s*""", """\s+""", """\s*\(\s*""").flatMap { separator ->
+            Regex("""$keyword$separator["']([^"'\s]+)["']""").findAll(content).map { it.groupValues[1] }
+        }.distinct()
 }

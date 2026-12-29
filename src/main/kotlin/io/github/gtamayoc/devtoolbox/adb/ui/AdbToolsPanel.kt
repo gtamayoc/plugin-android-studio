@@ -21,6 +21,7 @@ import io.github.gtamayoc.devtoolbox.adb.actions.RevokePermissionsAction
 import io.github.gtamayoc.devtoolbox.adb.actions.RevokePermissionsAndRestartAction
 import io.github.gtamayoc.devtoolbox.adb.actions.SendTextInputAction
 import io.github.gtamayoc.devtoolbox.adb.actions.StartAppWithDebuggerAction
+import io.github.gtamayoc.devtoolbox.adb.actions.TARGET_PACKAGE
 import io.github.gtamayoc.devtoolbox.adb.actions.ToggleAirplaneModeAction
 import io.github.gtamayoc.devtoolbox.adb.actions.ToggleFastAnimationsAction
 import io.github.gtamayoc.devtoolbox.adb.model.AdbDevice
@@ -32,18 +33,22 @@ import io.github.gtamayoc.devtoolbox.adb.service.AppActionService
 import io.github.gtamayoc.devtoolbox.adb.service.DeviceManagerService
 import io.github.gtamayoc.devtoolbox.adb.service.DeviceStateListener
 import io.github.gtamayoc.devtoolbox.adb.service.DeviceSystemService
+import io.github.gtamayoc.devtoolbox.adb.service.ProjectPackageListener
 import io.github.gtamayoc.devtoolbox.adb.service.WirelessAdbManager
+import io.github.gtamayoc.devtoolbox.adb.service.confirm
 import io.github.gtamayoc.devtoolbox.adb.service.thenOnUiThread
 import io.github.gtamayoc.devtoolbox.adb.settings.AdbSettingsState
+import io.github.gtamayoc.devtoolbox.adb.settings.SavedWirelessDevice
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.AnAction
-import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.fileChooser.FileChooserFactory
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.popup.JBPopupFactory
@@ -58,8 +63,12 @@ import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Dimension
 import java.awt.FlowLayout
+import java.awt.event.FocusAdapter
+import java.awt.event.FocusEvent
+import java.awt.event.HierarchyEvent
 import javax.swing.BorderFactory
 import javax.swing.BoxLayout
+import javax.swing.Icon
 import javax.swing.JButton
 import javax.swing.JPanel
 import javax.swing.JSplitPane
@@ -80,7 +89,15 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         rowHeight = 24
     }
 
-    private val packageField = JBTextField(20)
+    /** Dispositivos que muestra la tabla: solo se reconstruye si cambian. */
+    private var shownDevices: List<AdbDevice> = emptyList()
+
+    private val packageField = JBTextField(20).apply {
+        // El menú «Tools» y el atajo usan el paquete guardado: debe ser el que se ve aquí.
+        addFocusListener(object : FocusAdapter() {
+            override fun focusLost(e: FocusEvent) = AppActionService.instance.setProjectPackage(project, text)
+        })
+    }
     private var lastAutoDetectSerial: String? = null
     private val consoleTextArea = JBTextArea().apply {
         isEditable = false
@@ -88,6 +105,11 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         foreground = JBColor(Color(0xBB, 0xC0, 0xC4), Color(0xBB, 0xC0, 0xC4))
         font = JBUI.Fonts.create("JetBrains Mono", 12)
     }
+
+    private val console = LogConsole(consoleTextArea, AdbCommandExecutor.MAX_LOG_ENTRIES)
+
+    @Volatile
+    private var disposed = false
 
     private val serverStatusLabel = JBLabel("ADB Server: Checking...").apply {
         font = JBUI.Fonts.label().deriveFont(12f)
@@ -122,8 +144,10 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         add(splitPane, BorderLayout.CENTER)
 
         // Register listeners
-        AdbCommandExecutor.instance.addLogListener(this)
-        project.messageBus.connect(this).subscribe(DeviceStateListener.TOPIC, this)
+        AdbCommandExecutor.instance.addLogListener(this).forEach(console::append)
+        val bus = project.messageBus.connect(this)
+        bus.subscribe(DeviceStateListener.TOPIC, this)
+        bus.subscribe(ProjectPackageListener.TOPIC, ProjectPackageListener(::showProjectPackage))
 
         // Initialize table selection listener
         deviceTable.selectionModel.addListSelectionListener { e ->
@@ -136,17 +160,16 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
             }
         }
 
-        // Populate initial logs
-        for (log in AdbCommandExecutor.instance.getLogHistory()) {
-            consoleTextArea.append(log + "\n")
-        }
-
         autoDetectPackage(DeviceManagerService.instance.selectedDevice?.serial)
-
-        // Trigger initial checks
         checkServerStatus()
-        DeviceManagerService.instance.refreshDevices()
+
+        // La lista de dispositivos se consulta al mostrar el panel y solo mientras esté visible.
+        addHierarchyListener { e ->
+            if (e.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong() != 0L) visibilityChanged(isShowing)
+        }
     }
+
+    internal fun visibilityChanged(visible: Boolean) = DeviceManagerService.instance.setPanelVisible(this, visible)
 
     private fun createTopToolbar(): JPanel {
         val panel = JPanel(BorderLayout()).apply {
@@ -173,12 +196,7 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         val autoUsbWifiBtn = JButton("USB \u2192 Wi-Fi", AllIcons.General.Web).apply {
             toolTipText = "Auto-detect IP of connected USB device, configure TCP/IP 5555, and connect wirelessly"
             addActionListener {
-                val selected = DeviceManagerService.instance.selectedDevice
-                if (selected != null && selected.isOnline) {
-                    WirelessAdbManager.instance.autoConnectUsbDevice(selected.serial, selected.model, project)
-                } else {
-                    Messages.showInfoMessage("Please select an online device in the table.", "Switch USB to Wi-Fi")
-                }
+                withOnlineDevice("Switch USB to Wi-Fi") { WirelessAdbManager.instance.autoConnectUsbDevice(it.serial, it.model, project) }
             }
         }
 
@@ -200,83 +218,12 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         val deleteSavedBtn = JButton(AllIcons.General.Remove).apply {
             toolTipText = "Delete a device from saved Wi-Fi catalog"
             preferredSize = Dimension(28, 24)
-            addActionListener {
-                val saved = AdbSettingsState.instance.savedDevices
-                if (saved.isEmpty()) {
-                    Messages.showInfoMessage("No saved wireless devices found to delete.", "Delete Saved Device")
-                    return@addActionListener
-                }
-                val group = DefaultActionGroup()
-                for (dev in saved) {
-                    val label = if (dev.name.isNotBlank()) "${dev.name} (${dev.target})" else dev.target
-                    group.add(object : AnAction("Delete $label", "Remove from saved list", AllIcons.Actions.Cancel) {
-                        override fun actionPerformed(e: AnActionEvent) {
-                            val confirm = Messages.showYesNoDialog(
-                                project,
-                                "Are you sure you want to delete '$label' from saved devices?",
-                                "Confirm Delete Saved Device",
-                                Messages.getQuestionIcon()
-                            )
-                            if (confirm == Messages.YES) {
-                                AdbSettingsState.instance.deleteSavedDevice(dev.ip, dev.port)
-                                AdbNotificationService.instance.showInfo("Device Deleted", "Deleted '$label' from saved list.", project)
-                            }
-                        }
-                    })
-                }
-                showPopupUnderButton(this, group)
-            }
+            addActionListener { showDeleteSavedMenu(this) }
         }
 
         val savedDevicesMenuBtn = JButton("Saved Connections \u25BE").apply {
             toolTipText = "Quick connect to previously saved wireless devices"
-            addActionListener {
-                val group = DefaultActionGroup()
-                group.add(object : AnAction("Add New Saved Device...", "Add a new device to saved catalog", AllIcons.General.Add) {
-                    override fun actionPerformed(e: AnActionEvent) {
-                        AddSavedDeviceDialog(project).show()
-                    }
-                })
-                group.add(object : AnAction("Delete Saved Device...", "Remove a device from saved catalog", AllIcons.General.Remove) {
-                    override fun actionPerformed(e: AnActionEvent) {
-                        deleteSavedBtn.doClick()
-                    }
-                })
-                group.addSeparator()
-
-                val saved = AdbSettingsState.instance.savedDevices
-                if (saved.isEmpty()) {
-                    group.add(object : AnAction("No saved connections found") {
-                        override fun actionPerformed(e: AnActionEvent) {}
-                        override fun update(e: AnActionEvent) { e.presentation.isEnabled = false }
-                    })
-                } else {
-                    for (dev in saved) {
-                        val label = if (dev.name.isNotBlank()) "${dev.name} (${dev.target})" else dev.target
-                        val autoTag = if (dev.autoReconnect) " [Auto]" else ""
-                        group.add(object : AnAction("$label$autoTag", "Connect to ${dev.target}", AllIcons.General.Web) {
-                            override fun actionPerformed(e: AnActionEvent) {
-                                WirelessAdbManager.instance.connect(dev.ip, dev.port, dev.name, project)
-                            }
-                        })
-                    }
-                    group.addSeparator()
-                    group.add(object : AnAction("Reconnect All Saved (${saved.size})", "Connect to all saved devices", AllIcons.Actions.Refresh) {
-                        override fun actionPerformed(e: AnActionEvent) {
-                            WirelessAdbManager.instance.reconnectAllSavedDevices(project)
-                        }
-                    })
-                }
-
-                group.addSeparator()
-                group.add(object : AnAction("Manage Connections in Dialog...", "Open full connect & history dialog", AllIcons.General.Settings) {
-                    override fun actionPerformed(e: AnActionEvent) {
-                        ConnectWifiDialog(project).show()
-                    }
-                })
-
-                showPopupUnderButton(this, group)
-            }
+            addActionListener { showSavedConnectionsMenu(this) }
         }
 
         val refreshBtn = JButton(AllIcons.Actions.Refresh).apply {
@@ -298,6 +245,50 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         panel.add(statusPanel, BorderLayout.WEST)
         panel.add(actionsPanel, BorderLayout.EAST)
         return panel
+    }
+
+    private fun showDeleteSavedMenu(button: JButton) {
+        val saved = AdbSettingsState.instance.savedDevices
+        if (saved.isEmpty()) {
+            Messages.showInfoMessage("No saved wireless devices found to delete.", "Delete Saved Device")
+            return
+        }
+        val items = saved.map { device ->
+            menuItem("Delete ${device.displayName}", AllIcons.Actions.Cancel) { deleteSavedDevice(device) }
+        }
+        showPopupUnderButton(button, DefaultActionGroup(items))
+    }
+
+    private fun deleteSavedDevice(device: SavedWirelessDevice) {
+        val question = "Are you sure you want to delete '${device.displayName}' from saved devices?"
+        if (!confirm(project, "Delete Saved Device", question, "Delete")) return
+        AdbSettingsState.instance.deleteSavedDevice(device.ip, device.port)
+        AdbNotificationService.instance.showInfo("Device Deleted", "Deleted '${device.displayName}' from saved list.", project)
+    }
+
+    private fun showSavedConnectionsMenu(button: JButton) {
+        val saved = AdbSettingsState.instance.savedDevices
+        val wireless = WirelessAdbManager.instance
+        val group = DefaultActionGroup().apply {
+            add(menuItem("Add New Saved Device...", AllIcons.General.Add) { AddSavedDeviceDialog(project).show() })
+            add(menuItem("Delete Saved Device...", AllIcons.General.Remove) { showDeleteSavedMenu(button) })
+            addSeparator()
+            for (device in saved) {
+                val autoTag = if (device.autoReconnect) " [Auto]" else ""
+                add(menuItem("${device.displayName}$autoTag", AllIcons.General.Web) {
+                    wireless.connect(device.ip, device.port, device.name, project)
+                })
+            }
+            if (saved.isNotEmpty()) {
+                addSeparator()
+                add(menuItem("Reconnect All Saved (${saved.size})", AllIcons.Actions.Refresh) {
+                    wireless.reconnectAllSavedDevices(project)
+                })
+            }
+            addSeparator(if (saved.isEmpty()) "No saved connections found" else null)
+            add(menuItem("Manage Connections in Dialog...", AllIcons.General.Settings) { ConnectWifiDialog(project).show() })
+        }
+        showPopupUnderButton(button, group)
     }
 
     private fun createDeviceSection(): JPanel {
@@ -322,11 +313,7 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
                     return@addActionListener
                 }
                 if (selected.isWifi) {
-                    WirelessAdbManager.instance.disconnect(selected.serial, project).thenAccept {
-                        ApplicationManager.getApplication().invokeLater {
-                            DeviceManagerService.instance.refreshDevices()
-                        }
-                    }
+                    DeviceManagerService.instance.disconnectOrRemoveDevice(selected.serial, project)
                 } else {
                     val options = arrayOf("Hide from List", "Reboot Device", "Cancel")
                     val choice = Messages.showDialog(
@@ -339,18 +326,8 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
                         Messages.getQuestionIcon()
                     )
                     when (choice) {
-                        0 -> {
-                            DeviceManagerService.instance.hideDevice(selected.serial)
-                            AdbNotificationService.instance.showInfo(
-                                "Device Hidden",
-                                "Device '${selected.serial}' hidden from active list.\nUse 'Unhide Devices' to restore.",
-                                project
-                            )
-                        }
-                        1 -> {
-                            AdbCommandExecutor.instance.executeAsync(listOf("-s", selected.serial, "reboot"))
-                            AdbNotificationService.instance.showInfo("Device Reboot", "Rebooting ${selected.serial}...", project)
-                        }
+                        0 -> DeviceManagerService.instance.disconnectOrRemoveDevice(selected.serial, project)
+                        1 -> confirmReboot(selected)
                     }
                 }
             }
@@ -358,34 +335,16 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
 
         val rebootBtn = JButton("Reboot Device").apply {
             toolTipText = "Reboot the selected device (adb reboot)"
-            addActionListener {
-                val selected = DeviceManagerService.instance.selectedDevice
-                if (selected != null && selected.isOnline) {
-                    val confirm = Messages.showYesNoDialog(
-                        "Reboot device ${selected.serial}?",
-                        "Confirm Reboot",
-                        Messages.getQuestionIcon()
-                    )
-                    if (confirm == Messages.YES) {
-                        AdbCommandExecutor.instance.executeAsync(listOf("-s", selected.serial, "reboot"))
-                    }
-                } else {
-                    Messages.showWarningDialog("Please select an online device.", "Reboot Device")
-                }
-            }
+            addActionListener { withOnlineDevice("Reboot Device", ::confirmReboot) }
         }
 
         val screenshotBtn = JButton("Screenshot").apply {
             toolTipText = "Capture device screen and save to project"
             addActionListener {
-                val selected = DeviceManagerService.instance.selectedDevice
-                if (selected != null && selected.isOnline) {
+                withOnlineDevice("Screenshot") { device ->
                     val projectDir = project.basePath ?: System.getProperty("user.home")
-                    val fileName = "screenshot_${System.currentTimeMillis()}.png"
-                    val targetPath = "$projectDir/$fileName"
-                    DeviceSystemService.instance.captureScreenshot(selected.serial, targetPath, project)
-                } else {
-                    Messages.showWarningDialog("Please select an online device.", "Screenshot")
+                    val targetPath = "$projectDir/screenshot_${System.currentTimeMillis()}.png"
+                    DeviceSystemService.instance.captureScreenshot(device.serial, targetPath, project)
                 }
             }
         }
@@ -393,15 +352,10 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         val installApkBtn = JButton("Install APK...").apply {
             toolTipText = "Install an .apk file from disk onto selected device"
             addActionListener {
-                val selected = DeviceManagerService.instance.selectedDevice
-                if (selected != null && selected.isOnline) {
+                withOnlineDevice("Install APK") { device ->
                     val descriptor = FileChooserDescriptorFactory.createSingleFileDescriptor("apk")
                     val file = FileChooserFactory.getInstance().createFileChooser(descriptor, project, null).choose(project).firstOrNull()
-                    if (file != null) {
-                        AppActionService.instance.installApk(selected.serial, file.path, project)
-                    }
-                } else {
-                    Messages.showWarningDialog("Please select an online device.", "Install APK")
+                    if (file != null) AppActionService.instance.installApk(device.serial, file.path, project)
                 }
             }
         }
@@ -460,22 +414,17 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         val topWindowBtn = JButton("Current App").apply {
             toolTipText = "Inspect focused window on device (mCurrentFocus) and set as target package"
             addActionListener {
-                val selected = DeviceManagerService.instance.selectedDevice
-                if (selected != null && selected.isOnline) {
-                    AppActionService.instance.getCurrentFocusedActivity(selected.serial).thenAccept { comp ->
-                        ApplicationManager.getApplication().invokeLater {
-                            if (comp != null) {
-                                val pkg = comp.split("/").first()
-                                packageField.text = pkg
-                                AppActionService.instance.setProjectPackage(project, pkg)
-                                AdbNotificationService.instance.showInfo("Target Package Set", "Focused App: $comp\nPackage: $pkg", project)
-                            } else {
-                                Messages.showWarningDialog("Could not determine current focused window.", "Focused App")
-                            }
+                withOnlineDevice("Current App") { device ->
+                    AppActionService.instance.getCurrentFocusedActivity(device.serial).thenOnUiThread(project) { activity ->
+                        if (activity != null) {
+                            val pkg = activity.substringBefore('/')
+                            packageField.text = pkg
+                            AppActionService.instance.setProjectPackage(project, pkg)
+                            AdbNotificationService.instance.showInfo("Target Package Set", "Focused App: $activity\nPackage: $pkg", project)
+                        } else {
+                            Messages.showWarningDialog("Could not determine current focused window.", "Focused App")
                         }
                     }
-                } else {
-                    Messages.showWarningDialog("Please select an online device.", "Current App")
                 }
             }
         }
@@ -483,30 +432,9 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         val selectFromDeviceBtn = JButton("From Device...").apply {
             toolTipText = "Pick target package from third-party apps installed on device"
             addActionListener {
-                val selected = DeviceManagerService.instance.selectedDevice
-                if (selected != null && selected.isOnline) {
-                    AppActionService.instance.getInstalledPackages(selected.serial, thirdPartyOnly = true).thenAccept { pkgs ->
-                        ApplicationManager.getApplication().invokeLater {
-                            if (pkgs.isNotEmpty()) {
-                                val chosen = Messages.showEditableChooseDialog(
-                                    "Select installed package on ${selected.serial}:",
-                                    "Installed Packages",
-                                    Messages.getQuestionIcon(),
-                                    pkgs.toTypedArray(),
-                                    packageField.text,
-                                    null
-                                )
-                                if (!chosen.isNullOrBlank()) {
-                                    packageField.text = chosen
-                                    AppActionService.instance.setProjectPackage(project, chosen)
-                                }
-                            } else {
-                                Messages.showInfoMessage("No third-party packages found.", "Installed Packages")
-                            }
-                        }
-                    }
-                } else {
-                    Messages.showWarningDialog("Please select an online device.", "Installed Packages")
+                withOnlineDevice("Installed Packages") { device ->
+                    AppActionService.instance.getInstalledPackages(device.serial, thirdPartyOnly = true, project = project)
+                        .thenOnUiThread(project) { packages -> if (packages != null) choosePackage(device.serial, packages) }
                 }
             }
         }
@@ -629,12 +557,48 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         return panel
     }
 
+    /** Llama a [action] con el dispositivo seleccionado o, si no está conectado, muestra un aviso con [title]. */
+    private fun withOnlineDevice(title: String, action: (AdbDevice) -> Unit) {
+        val device = DeviceManagerService.instance.selectedDevice
+        if (device != null && device.isOnline) action(device) else
+            Messages.showWarningDialog("Please select an online device in the table.", title)
+    }
+
+    private fun confirmReboot(device: AdbDevice) {
+        if (confirm(project, "Reboot Device", "Reboot device ${device.serial}?", "Reboot")) {
+            DeviceSystemService.instance.reboot(device.serial, project)
+        }
+    }
+
+    private fun choosePackage(serial: String, packages: List<String>) {
+        if (packages.isEmpty()) {
+            Messages.showInfoMessage("No third-party packages found.", "Installed Packages")
+            return
+        }
+        val chosen = Messages.showEditableChooseDialog(
+            "Select installed package on $serial:",
+            "Installed Packages",
+            Messages.getQuestionIcon(),
+            packages.toTypedArray(),
+            packageField.text,
+            null
+        )
+        if (!chosen.isNullOrBlank()) {
+            packageField.text = chosen.trim()
+            AppActionService.instance.setProjectPackage(project, chosen)
+        }
+    }
+
+    /** Entrada de un menú. El texto se muestra tal cual: un `_` en el nombre del dispositivo no marca un atajo. */
+    private fun menuItem(text: String, icon: Icon, action: () -> Unit): AnAction =
+        DumbAwareAction.create(null, icon) { action() }.apply { templatePresentation.setText(text, false) }
+
     private fun showPopupUnderButton(button: JButton, group: DefaultActionGroup) {
         val popup = JBPopupFactory.getInstance().createActionGroupPopup(
             null,
             group,
             // Sin el proyecto, las acciones no sabrían dónde guardar archivos ni mostrar avisos.
-            SimpleDataContext.getProjectContext(project),
+            SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project).add(TARGET_PACKAGE, packageField.text).build(),
             JBPopupFactory.ActionSelectionAid.SPEEDSEARCH,
             true
         )
@@ -652,7 +616,7 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         val bottomBar = JPanel(FlowLayout(FlowLayout.RIGHT, 4, 0))
         val clearBtn = JButton("Clear Logs").apply {
             addActionListener {
-                consoleTextArea.text = ""
+                console.clear()
                 AdbCommandExecutor.instance.clearLogs()
             }
         }
@@ -662,29 +626,27 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
     }
 
     /** Llama a [action] con el dispositivo seleccionado y el paquete escrito o, si no hay, el detectado. */
-    private fun withTargetApp(action: (serial: String, pkg: String) -> Unit) {
-        val device = DeviceManagerService.instance.selectedDevice
-        if (device == null || !device.isOnline) {
-            Messages.showWarningDialog("Please select an online device in the table.", "No Device Selected")
-            return
-        }
-
-        val typed = packageField.text.trim()
-        if (typed.isNotEmpty()) {
-            AppActionService.instance.setProjectPackage(project, typed)
-            action(device.serial, typed)
-            return
-        }
-
-        val previousText = packageField.text
-        AppActionService.instance.detectCurrentProjectPackage(project, device.serial).thenOnUiThread(project) { detected ->
-            if (detected.isEmpty()) {
-                Messages.showWarningDialog("Please specify the target package name.", "No Package Specified")
-            } else {
-                fillIfUnchanged(packageField, previousText, detected)
-                action(device.serial, detected)
+    private fun withTargetApp(action: (serial: String, pkg: String) -> Unit) = withOnlineDevice("App Actions") { device ->
+        val service = AppActionService.instance
+        val typed = packageField.text
+        if (typed.isNotBlank()) {
+            service.setProjectPackage(project, typed)
+            action(device.serial, typed.trim())
+        } else {
+            service.detectCurrentProjectPackage(project, device.serial).thenOnUiThread(project) { detected ->
+                if (detected.isEmpty()) {
+                    Messages.showWarningDialog("Please specify the target package name.", "No Package Specified")
+                } else {
+                    fillIfUnchanged(packageField, typed, detected)
+                    action(device.serial, detected)
+                }
             }
         }
+    }
+
+    /** Muestra el paquete elegido desde un menú o la variante encontrada, salvo que se esté escribiendo otro. */
+    private fun showProjectPackage(previous: String, current: String) = ApplicationManager.getApplication().invokeLater {
+        if (packageField.isFocusOwner) fillIfUnchanged(packageField, previous, current) else packageField.text = current
     }
 
     private fun autoDetectPackage(serial: String?) {
@@ -717,23 +679,11 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
             unhideDevicesBtn.isVisible = ignoredCount > 0
             unhideDevicesBtn.text = "Unhide Devices ($ignoredCount)"
 
+            if (devices != shownDevices) showDevices(devices)
+            // La selección es común a todos los proyectos: otro panel pudo cambiarla.
             val selectedSerial = DeviceManagerService.instance.selectedDevice?.serial
-            deviceTableModel.rowCount = 0
-
-            var selectedRow = -1
-            for ((idx, d) in devices.withIndex()) {
-                val modelName = if (d.model.isNotEmpty()) d.model else if (d.product.isNotEmpty()) d.product else "Android Device"
-                deviceTableModel.addRow(arrayOf(modelName, d.serial, d.connectionType.displayName, d.state.displayName))
-                if (d.serial == selectedSerial) {
-                    selectedRow = idx
-                }
-            }
-
-            if (selectedRow >= 0 && selectedRow < deviceTable.rowCount) {
-                deviceTable.setRowSelectionInterval(selectedRow, selectedRow)
-            } else if (deviceTable.rowCount > 0) {
-                deviceTable.setRowSelectionInterval(0, 0)
-            }
+            val row = devices.indexOfFirst { it.serial == selectedSerial }
+            if (row >= 0 && row != deviceTable.selectedRow) deviceTable.setRowSelectionInterval(row, row)
 
             // Se repite solo si cambia el dispositivo: el sondeo llama a este método cada pocos segundos.
             val activeSerial = DeviceManagerService.instance.selectedDevice?.serial
@@ -743,21 +693,28 @@ class AdbToolsPanel(private val project: Project) : JPanel(BorderLayout()), Disp
         }
     }
 
-    override fun onCommandLogged(entry: String) {
-        ApplicationManager.getApplication().invokeLater {
-            consoleTextArea.append(entry + "\n")
-            consoleTextArea.caretPosition = consoleTextArea.document.length
+    private fun showDevices(devices: List<AdbDevice>) {
+        shownDevices = devices
+        deviceTableModel.rowCount = 0
+        for (device in devices) {
+            val name = device.model.ifEmpty { device.product }.ifEmpty { "Android Device" }
+            deviceTableModel.addRow(arrayOf(name, device.serial, device.connectionType.displayName, device.state.displayName))
         }
     }
 
+    override fun onCommandLogged(entry: String) =
+        ApplicationManager.getApplication().invokeLater({ console.append(entry) }, { disposed })
+
     override fun dispose() {
+        disposed = true
         AdbCommandExecutor.instance.removeLogListener(this)
+        DeviceManagerService.instance.setPanelVisible(this, false)
     }
 }
 
-/** Escribe [detected] en [field] solo si conserva [previousText]: el usuario pudo editarlo durante la detección. */
+/** Escribe [detected] en [field], salvo que ya no contenga [previousText]: el usuario lo editó durante la detección. */
 internal fun fillIfUnchanged(field: JTextField, previousText: String, detected: String): Boolean {
-    if (field.text != previousText) return false
+    if (field.text != previousText && field.text != detected) return false
     field.text = detected
     return true
 }

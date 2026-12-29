@@ -1,9 +1,12 @@
 package io.github.gtamayoc.devtoolbox.adb.settings
 
-import io.github.gtamayoc.devtoolbox.adb.service.AdbPathResolver
+import io.github.gtamayoc.devtoolbox.adb.model.AdbCommandResult
+import io.github.gtamayoc.devtoolbox.adb.service.AdbCommandExecutor
 import io.github.gtamayoc.devtoolbox.adb.service.DeviceManagerService
 import io.github.gtamayoc.devtoolbox.adb.service.WirelessAdbManager
 import com.intellij.icons.AllIcons
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.SearchableConfigurable
 import com.intellij.openapi.ui.Messages
@@ -13,11 +16,9 @@ import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.table.JBTable
 import com.intellij.util.ui.FormBuilder
-import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
-import java.io.File
 import javax.swing.BorderFactory
 import javax.swing.JButton
 import javax.swing.JComponent
@@ -64,19 +65,7 @@ class AdbSettingsConfigurable : SearchableConfigurable {
             )
         )
 
-        testPathButton.addActionListener {
-            val path = adbPathField.text.trim()
-            val resolver = AdbPathResolver.instance
-            val target = if (path.isNotEmpty()) path else resolver.resolveAdbPath()
-
-            if (target != null && File(target).exists()) {
-                statusLabel.text = "Status: Valid ADB found at $target"
-                Messages.showInfoMessage("ADB executable is valid:\n$target", "Dev Toolbox - ADB Check")
-            } else {
-                statusLabel.text = "Status: Invalid ADB path"
-                Messages.showErrorDialog("Could not find or execute adb at the specified location.", "Dev Toolbox - ADB Error")
-            }
-        }
+        testPathButton.addActionListener { testPath() }
 
         val testPanel = JPanel(BorderLayout())
         testPanel.add(testPathButton, BorderLayout.WEST)
@@ -92,19 +81,7 @@ class AdbSettingsConfigurable : SearchableConfigurable {
 
             val btnRow = JPanel(FlowLayout(FlowLayout.RIGHT, 4, 2))
             val addBtn = JButton("Add Device...", AllIcons.General.Add).apply {
-                addActionListener {
-                    val ip = Messages.showInputDialog("Enter Device IP address:", "Add Wireless Device", null) ?: return@addActionListener
-                    if (!WirelessAdbManager.instance.isValidIp(ip)) {
-                        Messages.showErrorDialog("Invalid IPv4 address format.", "Invalid IP")
-                        return@addActionListener
-                    }
-                    val portStr = Messages.showInputDialog("Enter Port (default 5555):", "Add Wireless Device", null) ?: "5555"
-                    val port = portStr.toIntOrNull() ?: 5555
-                    val name = Messages.showInputDialog("Enter Device Name / Alias (optional):", "Add Wireless Device", null) ?: ""
-
-                    AdbSettingsState.instance.saveDevice(ip, port, name)
-                    refreshSavedDevicesTable()
-                }
+                addActionListener { addDevice() }
             }
 
             val deleteBtn = JButton("Delete Selected", AllIcons.Actions.Cancel).apply {
@@ -113,7 +90,7 @@ class AdbSettingsConfigurable : SearchableConfigurable {
                     if (row in 0 until savedDevicesTable.rowCount) {
                         val ip = savedDevicesTableModel.getValueAt(row, 1)?.toString() ?: ""
                         val port = savedDevicesTableModel.getValueAt(row, 2)?.toString()?.toIntOrNull() ?: 5555
-                        AdbSettingsState.instance.removeSavedDevice(ip, port)
+                        AdbSettingsState.instance.deleteSavedDevice(ip, port)
                         refreshSavedDevicesTable()
                     }
                 }
@@ -123,8 +100,7 @@ class AdbSettingsConfigurable : SearchableConfigurable {
                 addActionListener {
                     val confirm = Messages.showYesNoDialog("Remove all saved wireless connections?", "Clear Saved Devices", Messages.getQuestionIcon())
                     if (confirm == Messages.YES) {
-                        AdbSettingsState.instance.savedDevices.clear()
-                        AdbSettingsState.instance.recentWirelessDevices.clear()
+                        AdbSettingsState.instance.clearSavedDevices()
                         refreshSavedDevicesTable()
                     }
                 }
@@ -150,6 +126,52 @@ class AdbSettingsConfigurable : SearchableConfigurable {
         return mainPanel!!
     }
 
+    /** Comprueba en segundo plano que la ruta escrita, o la que usaría el plugin, responde como `adb`. */
+    private fun testPath() {
+        statusLabel.text = "Status: Checking..."
+        testPathButton.isEnabled = false
+        AdbCommandExecutor.instance.checkAdb(adbPathField.text.trim()).thenAccept { result ->
+            // Los ajustes son un diálogo modal: sin su modalidad, el resultado no se mostraría hasta cerrarlo.
+            ApplicationManager.getApplication().invokeLater(
+                { showTestResult(result) }, ModalityState.stateForComponent(testPathButton)
+            )
+        }
+    }
+
+    private fun showTestResult(result: AdbCommandResult) {
+        testPathButton.isEnabled = true
+        if (mainPanel == null) return
+        if (result.isSuccess) {
+            val path = result.command.first()
+            statusLabel.text = "Status: Valid ADB found at $path"
+            Messages.showInfoMessage("$path\n\n${result.stdout}", "Dev Toolbox - ADB Check")
+        } else {
+            statusLabel.text = "Status: Invalid ADB path"
+            Messages.showErrorDialog("The specified file does not work as adb.\n\n${result.fullOutput}", "Dev Toolbox - ADB Error")
+        }
+    }
+
+    /** Pide los datos en tres diálogos. Cancelar cualquiera o escribir un dato no válido no guarda nada. */
+    private fun addDevice() {
+        val wireless = WirelessAdbManager.instance
+        val ip = askForDevice("Enter Device IP address:") ?: return
+        if (!wireless.isValidIp(ip)) {
+            Messages.showErrorDialog("Invalid IPv4 address format.", "Invalid IP")
+            return
+        }
+        val port = (askForDevice("Enter Port (default 5555):") ?: return).ifEmpty { "5555" }
+        if (!wireless.isValidPort(port)) {
+            Messages.showErrorDialog("The port must be a number between 1 and 65535.", "Invalid Port")
+            return
+        }
+        val name = askForDevice("Enter Device Name / Alias (optional):") ?: return
+
+        AdbSettingsState.instance.saveDevice(ip, port.toInt(), name)
+        refreshSavedDevicesTable()
+    }
+
+    private fun askForDevice(message: String): String? = Messages.showInputDialog(message, "Add Wireless Device", null)?.trim()
+
     private fun refreshSavedDevicesTable() {
         savedDevicesTableModel.rowCount = 0
         for (dev in AdbSettingsState.instance.savedDevices) {
@@ -170,7 +192,7 @@ class AdbSettingsConfigurable : SearchableConfigurable {
         val interval = (pollingSpinner.value as Number).toInt()
         if (interval != state.pollingIntervalSeconds) {
             state.pollingIntervalSeconds = interval
-            DeviceManagerService.instance.startPolling()
+            DeviceManagerService.instance.applyPollingInterval()
         }
     }
 

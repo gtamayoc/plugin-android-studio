@@ -7,8 +7,12 @@ internal object InputTextEncoder {
     fun unsupportedCharacters(text: String): List<Char> = text.filter { it !in ' '..'~' }.toList().distinct()
 
     /**
-     * Entre comillas simples el shell del dispositivo no interpreta nada, salvo la propia comilla simple, que se
-     * cierra, se escapa y se vuelve a abrir. `input text` convierte `%s` en un espacio.
+     * Comando que escribe [text]. `input text` convierte siempre `%s` en un espacio, sin forma de evitarlo: para
+     * escribir ese texto, el `%` y la `s` se envían en dos comandos.
      */
-    fun encode(text: String): String = "'" + text.replace(" ", "%s").replace("'", "'\\''") + "'"
+    fun command(text: String): String =
+        text.split(PERCENT_S).joinToString(" && ") { part -> "input text ${shellQuote(part.replace(" ", "%s"))}" }
+
+    /** Posición entre un `%` y una `s`. */
+    private val PERCENT_S = Regex("(?<=%)(?=s)")
 }

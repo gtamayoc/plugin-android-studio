@@ -26,25 +26,26 @@ control your app, manage permissions and install or extract APK files without ty
 - Switch a USB device to Wi-Fi automatically.
 - Save devices and reconnect them when the IDE opens or the server restarts.
 - Hide devices you do not use from the list, and restore them later.
+- Devices are queried periodically only while the tool window is visible.
 
 ### App control
 
 - Start, restart, stop, clear data and uninstall.
 - Start or restart the app waiting for the debugger.
-- Grant or revoke all runtime permissions.
+- Grant or revoke all the runtime permissions of your app, without changing other apps.
 - Detect the package of the open project, use the app in the foreground, or pick an installed one.
 - Open the app's page in Android settings and inspect its memory usage (`dumpsys meminfo`).
-- Install an APK from disk, or extract an installed APK to the project folder.
+- Install an APK from disk, or extract an installed app to the project folder with all its APK files.
 
 ### Device control
 
-- Press Back, Home, Recents or Power, wake and unlock the screen, and type text into the focused field.
+- Press Back, Home, Recents or Power, wake the screen, and type text into the focused field.
 - Turn Wi-Fi, mobile data and airplane mode on or off.
 - Disable or restore system animations for faster UI testing.
 - Reset screen size and density.
 - Save a screenshot to the project folder and reboot the device.
 
-Commands run in the background, and the built-in console shows each one with its output.
+Commands run in the background, and the built-in console shows each one with its output. It keeps the last 500 entries.
 
 ## Requirements
 
@@ -83,6 +84,38 @@ Commands run in the background, and the built-in console shows each one with its
 3. Go back to the **Connect & History** tab and connect using the port shown on the main **Wireless debugging** screen. It
    is not the same as the pairing port.
 
+### Choose the app
+
+**Target Package** is the app that the buttons and menus act on. Each project keeps its own. Type it, or use one of these
+buttons:
+
+| Button | Package |
+|---|---|
+| **Detect** | The one in the open project, or its installed variant, such as `.debug` |
+| **Current App** | The app in the foreground |
+| **From Device...** | One of the installed apps |
+
+If the package is not installed but one of its variants is, the plugin uses the variant.
+
+### Actions that ask for confirmation
+
+- Uninstalling an app, always.
+- Clearing the data of a variant, if it is not the package you requested.
+- Rebooting the device.
+- Turning off Wi-Fi on a device connected over Wi-Fi.
+
+Clearing the data of the package you requested does not ask for confirmation.
+
+### Extracted APK files
+
+An app with one APK is saved as `<package>_base.apk`. An app with several, such as those installed from Google Play, is
+saved in the `<package>_apk` folder. **Install APK...** installs a single file, so install these from a terminal in that
+folder, with the command shown in the notification:
+
+```bash
+adb install-multiple base.apk split_config.en.apk
+```
+
 ## Troubleshooting
 
 | Problem | What to try |
@@ -92,7 +125,8 @@ Commands run in the background, and the built-in console shows each one with its
 | The Wi-Fi connection fails | Check that the computer and the device share a network, and that the port is the current one: Android changes it. |
 | The app package is not detected | Type it in **Target Package**, or use **Current App** or **From Device...**. |
 | Some text is not sent | Android's `input text` command only accepts unaccented Latin letters, digits and common symbols. |
-| Airplane mode does not change | The command requires Android 11 or later. |
+| Airplane mode does not change | The command requires Android 9 or later. |
+| Some permissions are skipped | Android only lets `adb` change runtime permissions. |
 
 ## Build from source
 

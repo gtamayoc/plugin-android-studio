@@ -1,11 +1,5 @@
 package io.github.gtamayoc.devtoolbox.adb
 
-import com.intellij.openapi.actionSystem.AnAction
-import com.intellij.openapi.actionSystem.impl.SimpleDataContext
-import com.intellij.openapi.ui.TestDialog
-import com.intellij.openapi.ui.TestDialogManager
-import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.TestActionEvent
 import io.github.gtamayoc.devtoolbox.adb.actions.ExtractApkAction
 import io.github.gtamayoc.devtoolbox.adb.actions.InspectFocusedAppAction
 import io.github.gtamayoc.devtoolbox.adb.service.AppActionService
@@ -31,38 +25,21 @@ class ActionContextTest : AdbPlatformTestCase() {
 
         perform(ExtractApkAction())
 
-        waitFor("No se extrajo el APK") { commands().any { "pull" in it.args } }
+        waitUntil("No se extrajo el APK") { commands().any { "pull" in it.args } }
         val destination = commands().single { "pull" in it.args }.args.last()
         assertEquals("${project.basePath}/${PACKAGE}_base.apk", destination)
     }
 
     fun testFocusedAppDialogOpensOnUiThread() {
-        var message: String? = null
         var onUiThread = false
-        val previousDialog = TestDialogManager.setTestDialog(TestDialog { text ->
-            message = text
+        answerDialogs {
             onUiThread = SwingUtilities.isEventDispatchThread()
             0
-        })
-        try {
-            perform(InspectFocusedAppAction())
-            waitFor("No se mostró el diálogo") { message != null }
-        } finally {
-            TestDialogManager.setTestDialog(previousDialog)
         }
+        perform(InspectFocusedAppAction())
+        waitUntil("No se mostró el diálogo") { dialogs.isNotEmpty() }
 
-        assertTrue(message!!.contains(PACKAGE))
+        assertTrue(PACKAGE in dialogs.single())
         assertTrue(onUiThread)
-    }
-
-    private fun waitFor(message: String, condition: () -> Boolean) =
-        PlatformTestUtil.waitWithEventsDispatching(message, condition, 10)
-
-    private fun perform(action: AnAction) =
-        action.actionPerformed(TestActionEvent.createTestEvent(action, SimpleDataContext.getProjectContext(project)))
-
-    private companion object {
-        const val SERIAL = "emulator-5554"
-        const val PACKAGE = "com.example.app"
     }
 }

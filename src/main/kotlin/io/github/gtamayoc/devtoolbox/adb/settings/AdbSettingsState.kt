@@ -1,5 +1,6 @@
 package io.github.gtamayoc.devtoolbox.adb.settings
 
+import io.github.gtamayoc.devtoolbox.adb.model.isValidPackageName
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.State
@@ -10,7 +11,6 @@ data class SavedWirelessDevice(
     var ip: String = "",
     var port: Int = 5555,
     var name: String = "",
-    var lastConnected: Long = System.currentTimeMillis(),
     var autoReconnect: Boolean = false
 ) {
     val target: String
@@ -27,12 +27,24 @@ data class SavedWirelessDevice(
     storages = [Storage("devToolboxAdb.xml")]
 )
 class AdbSettingsState : PersistentStateComponent<AdbSettingsState> {
+    @Volatile
     var customAdbPath: String = ""
-    var recentWirelessDevices: MutableList<String> = mutableListOf()
-    var savedDevices: MutableList<SavedWirelessDevice> = mutableListOf()
-    var ignoredDevices: MutableList<String> = mutableListOf()
+
+    // Cada cambio sustituye la colección en vez de modificarla: el IDE y el sondeo las leen desde otros hilos.
+    // Las iniciales son de Java porque, al cargar los ajustes, el IDE las rellena, y las vacías de Kotlin no lo admiten.
+    @Volatile
+    var savedDevices: List<SavedWirelessDevice> = ArrayList()
+
+    @Volatile
+    var ignoredDevices: List<String> = ArrayList()
+
+    @Volatile
+    var projectPackages: Map<String, String> = LinkedHashMap()
+
+    @Volatile
     var lastSelectedPackage: String = ""
-    var projectPackages: MutableMap<String, String> = mutableMapOf()
+
+    @Volatile
     var pollingIntervalSeconds: Int = DEFAULT_POLLING_SECONDS
 
     override fun getState(): AdbSettingsState = this
@@ -41,80 +53,70 @@ class AdbSettingsState : PersistentStateComponent<AdbSettingsState> {
         XmlSerializerUtil.copyBean(state, this)
     }
 
+    /** Paquete guardado para el proyecto. Con una ruta vacía, el último elegido. Ignora los nombres no válidos. */
     fun getPackageForProject(projectPath: String): String? {
-        val clean = projectPath.trim()
-        if (clean.isEmpty()) return null
-        return projectPackages[clean]?.trim()?.takeIf { it.isNotEmpty() }
+        val path = projectPath.trim()
+        val saved = if (path.isEmpty()) lastSelectedPackage else projectPackages[path]
+        return saved?.trim()?.takeIf(::isValidPackageName)
     }
 
+    /** Guarda el paquete del proyecto, o solo el último elegido si la ruta está vacía. Ignora los no válidos. */
+    @Synchronized
     fun setPackageForProject(projectPath: String, packageName: String) {
-        val cleanPath = projectPath.trim()
-        val cleanPkg = packageName.trim()
-        if (cleanPath.isNotEmpty() && cleanPkg.isNotEmpty()) {
-            projectPackages[cleanPath] = cleanPkg
-            lastSelectedPackage = cleanPkg
-        }
+        val path = projectPath.trim()
+        val pkg = packageName.trim()
+        if (!isValidPackageName(pkg)) return
+        if (path.isNotEmpty()) projectPackages = projectPackages + (path to pkg)
+        lastSelectedPackage = pkg
     }
 
     /**
-     * Adds or updates a wireless device in persistent state. A null [autoReconnect] keeps the saved value.
+     * Adds or updates a wireless device in persistent state. An empty [name] or a null [autoReconnect] keeps the saved
+     * value.
      */
+    @Synchronized
     fun saveDevice(ip: String, port: Int = 5555, name: String = "", autoReconnect: Boolean? = null) {
         val cleanIp = ip.trim()
         if (cleanIp.isEmpty()) return
-        val target = "$cleanIp:$port"
-
-        // Update recent string list
-        recentWirelessDevices.remove(target)
-        recentWirelessDevices.add(0, target)
-        if (recentWirelessDevices.size > 20) {
-            recentWirelessDevices = recentWirelessDevices.subList(0, 20).toMutableList()
-        }
-
-        // Update structured saved devices list
-        val existing = savedDevices.find { it.ip == cleanIp && it.port == port }
-        val finalName = if (name.isNotBlank()) name.trim() else existing?.name ?: ""
-        val finalAuto = autoReconnect ?: existing?.autoReconnect ?: false
-
-        savedDevices.removeAll { it.ip == cleanIp && it.port == port }
-        savedDevices.add(0, SavedWirelessDevice(cleanIp, port, finalName, System.currentTimeMillis(), finalAuto))
-        if (savedDevices.size > 30) {
-            savedDevices = savedDevices.subList(0, 30).toMutableList()
-        }
+        val (same, others) = savedDevices.partition { it.ip == cleanIp && it.port == port }
+        val existing = same.firstOrNull()
+        val device = SavedWirelessDevice(
+            ip = cleanIp,
+            port = port,
+            name = name.trim().ifEmpty { existing?.name.orEmpty() },
+            autoReconnect = autoReconnect ?: existing?.autoReconnect ?: false
+        )
+        savedDevices = (listOf(device) + others).take(MAX_SAVED_DEVICES)
     }
 
+    @Synchronized
     fun deleteSavedDevice(ip: String, port: Int) {
-        savedDevices.removeAll { it.ip == ip && it.port == port }
-        recentWirelessDevices.remove("$ip:$port")
+        savedDevices = savedDevices.filterNot { it.ip == ip && it.port == port }
     }
 
-    fun removeSavedDevice(ip: String, port: Int) {
-        deleteSavedDevice(ip, port)
+    @Synchronized
+    fun clearSavedDevices() {
+        savedDevices = ArrayList()
     }
 
+    @Synchronized
     fun ignoreDevice(serial: String) {
         val clean = serial.trim()
-        if (clean.isNotEmpty() && !ignoredDevices.contains(clean)) {
-            ignoredDevices.add(clean)
-        }
+        if (clean.isNotEmpty() && clean !in ignoredDevices) ignoredDevices = ignoredDevices + clean
     }
 
-    fun unignoreDevice(serial: String) {
-        ignoredDevices.remove(serial.trim())
-    }
-
+    @Synchronized
     fun clearIgnoredDevices() {
-        ignoredDevices.clear()
+        ignoredDevices = ArrayList()
     }
 
-    fun isDeviceIgnored(serial: String): Boolean {
-        return ignoredDevices.contains(serial.trim())
-    }
+    fun isDeviceIgnored(serial: String): Boolean = serial.trim() in ignoredDevices
 
     companion object {
         const val DEFAULT_POLLING_SECONDS = 5
         const val MIN_POLLING_SECONDS = 2
         const val MAX_POLLING_SECONDS = 60
+        private const val MAX_SAVED_DEVICES = 30
 
         @Volatile
         var testInstance: AdbSettingsState? = null

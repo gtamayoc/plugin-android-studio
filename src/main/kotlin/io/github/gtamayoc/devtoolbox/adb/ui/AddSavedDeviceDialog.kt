@@ -19,7 +19,9 @@ import javax.swing.JPanel
 class AddSavedDeviceDialog(private val project: Project?) : DialogWrapper(project) {
 
     private val nameField = JBTextField(18)
-    private val ipField = JBTextField(18)
+
+    /** Los tests llegan desde aquí al resto del diálogo. */
+    internal val ipField = JBTextField(18)
     private val portField = JBTextField("5555", 6)
     private val autoReconnectCheckBox = JBCheckBox("Auto-reconnect on IDE startup", false)
     private val connectNowCheckBox = JBCheckBox("Connect immediately after saving", true)
@@ -65,9 +67,10 @@ class AddSavedDeviceDialog(private val project: Project?) : DialogWrapper(projec
         return null
     }
 
+    /** El diálogo solo llama a este método si [doValidate] no encuentra errores. */
     override fun doOKAction() {
         val ip = ipField.text.trim()
-        val port = portField.text.trim().toIntOrNull() ?: 5555
+        val port = portField.text.trim().toInt()
         val name = nameField.text.trim()
         val autoReconnect = autoReconnectCheckBox.isSelected
         val connectNow = connectNowCheckBox.isSelected

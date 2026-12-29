@@ -40,7 +40,6 @@ class DeviceManagerServiceTest {
         assertEquals(DeviceState.ONLINE, devices[0].state)
         assertEquals("sdk_gphone64_arm64", devices[0].model)
         assertEquals("sdk_gphone64_arm64", devices[0].product)
-        assertEquals("1", devices[0].transportId)
         assertEquals(ConnectionType.USB, devices[0].connectionType)
 
         // Device 2 (Wi-Fi)
@@ -48,7 +47,6 @@ class DeviceManagerServiceTest {
         assertEquals(DeviceState.ONLINE, devices[1].state)
         assertEquals("Pixel_6_Pro", devices[1].model)
         assertEquals("raven", devices[1].product)
-        assertEquals("2", devices[1].transportId)
         assertEquals(ConnectionType.WIFI, devices[1].connectionType)
 
         // Device 3 (Unauthorized)
@@ -79,6 +77,42 @@ class DeviceManagerServiceTest {
     }
 
     @Test
+    fun testParseWirelessDebuggingNames() {
+        val devices = service.parseDevicesOutput(
+            """
+            List of devices attached
+            adb-R58M123-vWgJpq._adb-tls-connect._tcp device product:dm3q model:SM_S918B device:dm3q transport_id:7
+            adb-ABC (2)._adb-tls-connect._tcp offline transport_id:8
+            """.trimIndent()
+        )
+
+        assertEquals(
+            listOf("adb-R58M123-vWgJpq._adb-tls-connect._tcp", "adb-ABC (2)._adb-tls-connect._tcp"), devices.map { it.serial }
+        )
+        assertEquals(listOf(DeviceState.ONLINE, DeviceState.OFFLINE), devices.map { it.state })
+        assertTrue(devices.all { it.isWifi })
+        assertEquals("SM_S918B", devices[0].model)
+    }
+
+    @Test
+    fun testParseNoPermissions() {
+        val device = service.parseDevicesOutput(
+            "????????????           no permissions (user in plugdev group; are your udev rules wrong?); " +
+                    "see [http://developer.android.com/tools/device.html] usb:1-1 transport_id:3"
+        ).single()
+
+        assertEquals(DeviceState.NO_PERMISSIONS, device.state)
+    }
+
+    @Test
+    fun testParseUnknownState() {
+        val device = service.parseDevicesOutput("R58M123 somethingnew transport_id:4").single()
+
+        assertEquals("R58M123", device.serial)
+        assertEquals(DeviceState.UNKNOWN, device.state)
+    }
+
+    @Test
     fun testFilterIgnoredDevices() {
         val output = """
             List of devices attached
@@ -99,11 +133,8 @@ class DeviceManagerServiceTest {
         assertEquals(1, visible.size)
         assertEquals("192.168.1.150:5555", visible[0].serial)
 
-        testState.unignoreDevice("emulator-5554")
-        val visibleAfterUnhide = service.filterVisibleDevices(parsed)
-        assertEquals(2, visibleAfterUnhide.size)
-        assertTrue(visibleAfterUnhide.any { it.serial == "emulator-5554" })
-        assertTrue(visibleAfterUnhide.any { it.serial == "192.168.1.150:5555" })
+        testState.clearIgnoredDevices()
+        assertEquals(parsed, service.filterVisibleDevices(parsed))
 
         io.github.gtamayoc.devtoolbox.adb.settings.AdbSettingsState.testInstance = null
     }

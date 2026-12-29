@@ -4,6 +4,7 @@ import io.github.gtamayoc.devtoolbox.adb.service.AndroidProjectPackageDetector
 import io.github.gtamayoc.devtoolbox.adb.settings.AdbSettingsState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +47,48 @@ class AndroidProjectPackageDetectorTest {
         assertEquals("com.example.shopapp", detected!!.primaryPackage)
         assertTrue(detected.candidatePackages.contains("com.example.shopapp.debug"))
         assertTrue(detected.candidatePackages.contains("com.example.shopapp"))
+    }
+
+    @Test
+    fun testCommentedLinesAreIgnored() {
+        val root = tempFolder.newFolder("TestAppCommented")
+        File(root, "app").apply { mkdirs() }.resolve("build.gradle").writeText(
+            """
+            apply plugin: 'com.android.application'
+            android {
+                defaultConfig {
+                    // applicationId "com.example.old"
+                    //applicationId = "com.example.older"
+                    applicationId "com.example.current" // applicationId "com.example.next"
+                }
+            }
+            """.trimIndent()
+        )
+
+        assertEquals("com.example.current", AndroidProjectPackageDetector.detectFromProjectFiles(root)!!.primaryPackage)
+    }
+
+    @Test
+    fun testInvalidPackageNamesAreDiscarded() {
+        val root = tempFolder.newFolder("TestAppMalicious")
+        val buildFile = File(root, "app").apply { mkdirs() }.resolve("build.gradle")
+        buildFile.writeText(
+            """
+            apply plugin: 'com.android.application'
+            android {
+                namespace 'com.example.shop'
+                defaultConfig { applicationId "com.example;reboot" }
+                buildTypes { debug { applicationIdSuffix ".$(reboot)" } }
+            }
+            """.trimIndent()
+        )
+        val detected = AndroidProjectPackageDetector.detectFromProjectFiles(root)!!
+        assertEquals("com.example.shop", detected.primaryPackage)
+        assertEquals(listOf("com.example.shop.debug", "com.example.shop"), detected.candidatePackages)
+
+        buildFile.writeText("""android { defaultConfig { applicationId "a|b" } }""")
+        File(root, "app/AndroidManifest.xml").writeText("""<manifest package="com.example`reboot`"/>""")
+        assertNull(AndroidProjectPackageDetector.detectFromProjectFiles(root))
     }
 
     @Test

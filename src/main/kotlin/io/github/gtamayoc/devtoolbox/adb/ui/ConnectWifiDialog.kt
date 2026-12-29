@@ -18,6 +18,7 @@ import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
+import java.awt.event.ActionEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.BorderFactory
@@ -51,7 +52,8 @@ class ConnectWifiDialog(private val project: Project?) : DialogWrapper(project) 
     private val portPairField = JBTextField(6)
     private val pairingCodeField = JBTextField(10)
 
-    private val tabbedPane = JBTabbedPane()
+    /** Los tests llegan desde aquí al resto del diálogo. */
+    internal val tabs = JBTabbedPane()
 
     init {
         title = "Connect & Manage Wireless Devices"
@@ -104,19 +106,7 @@ class ConnectWifiDialog(private val project: Project?) : DialogWrapper(project) 
 
         val saveOnlyBtn = JButton("Save to List Only").apply {
             toolTipText = "Store this IP and Port in history without initiating connection now"
-            addActionListener {
-                val ip = ipField.text.trim()
-                val port = portField.text.trim().toIntOrNull() ?: 5555
-                val name = nameField.text.trim()
-                val auto = autoReconnectCheckBox.isSelected
-                if (WirelessAdbManager.instance.isValidIp(ip) && WirelessAdbManager.instance.isValidPort(port.toString())) {
-                    AdbSettingsState.instance.saveDevice(ip, port, name, auto)
-                    loadHistory()
-                    Messages.showInfoMessage("Saved $ip:$port to connection history.", "Saved Device")
-                } else {
-                    Messages.showWarningDialog("Please enter a valid IP address and port before saving.", "Invalid Input")
-                }
-            }
+            addActionListener { saveWithoutConnecting() }
         }
 
         val deleteBtn = JButton("Delete Selected", AllIcons.Actions.Cancel).apply {
@@ -126,7 +116,7 @@ class ConnectWifiDialog(private val project: Project?) : DialogWrapper(project) 
                 if (row in 0 until historyTable.rowCount) {
                     val ip = historyTableModel.getValueAt(row, 1)?.toString() ?: ""
                     val port = historyTableModel.getValueAt(row, 2)?.toString()?.toIntOrNull() ?: 5555
-                    AdbSettingsState.instance.removeSavedDevice(ip, port)
+                    AdbSettingsState.instance.deleteSavedDevice(ip, port)
                     loadHistory()
                 } else {
                     Messages.showInfoMessage("Please select a device from the table to delete.", "Delete Saved Device")
@@ -160,9 +150,8 @@ class ConnectWifiDialog(private val project: Project?) : DialogWrapper(project) 
 
         historyTable.addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) {
-                if (e.clickCount == 2) {
-                    doOKAction()
-                }
+                val onDevice = historyTable.rowAtPoint(e.point) >= 0
+                if (e.clickCount == 2 && onDevice) okAction.actionPerformed(ActionEvent(historyTable, ActionEvent.ACTION_PERFORMED, null))
             }
         })
 
@@ -178,63 +167,59 @@ class ConnectWifiDialog(private val project: Project?) : DialogWrapper(project) 
             .addComponentFillVertically(JPanel(), 0)
             .panel
 
-        tabbedPane.addTab("Connect & History", connectPanel)
-        tabbedPane.addTab("Pair (Android 11+)", pairPanel)
+        tabs.addTab("Connect & History", connectPanel)
+        tabs.addTab("Pair (Android 11+)", pairPanel)
 
-        root.add(tabbedPane, BorderLayout.CENTER)
+        root.add(tabs, BorderLayout.CENTER)
         return root
     }
 
-    override fun doValidate(): ValidationInfo? {
-        val wireless = WirelessAdbManager.instance
-        if (tabbedPane.selectedIndex == 0) {
-            val ip = ipField.text.trim()
-            val portStr = portField.text.trim()
-
-            if (!wireless.isValidIp(ip)) {
-                return ValidationInfo("Please enter a valid IPv4 address (e.g., 192.168.1.50).", ipField)
-            }
-            if (!wireless.isValidPort(portStr)) {
-                return ValidationInfo("Please enter a valid port number between 1 and 65535.", portField)
-            }
-        } else if (tabbedPane.selectedIndex == 1) {
-            val ip = ipPairField.text.trim()
-            val portStr = portPairField.text.trim()
-            val code = pairingCodeField.text.trim()
-
-            if (!wireless.isValidIp(ip)) {
-                return ValidationInfo("Please enter a valid IPv4 address for pairing.", ipPairField)
-            }
-            if (!wireless.isValidPort(portStr)) {
-                return ValidationInfo("Please enter a valid pairing port.", portPairField)
-            }
-            if (code.length < 6) {
-                return ValidationInfo("Please enter the 6-digit pairing code.", pairingCodeField)
-            }
+    private fun saveWithoutConnecting() {
+        val error = validateAddress(ipField, portField)
+        if (error != null) {
+            Messages.showWarningDialog(error.message, "Invalid Input")
+            return
         }
-        return null
+        val ip = ipField.text.trim()
+        val port = portField.text.trim().toInt()
+        AdbSettingsState.instance.saveDevice(ip, port, nameField.text.trim(), autoReconnectCheckBox.isSelected)
+        loadHistory()
+        Messages.showInfoMessage("Saved $ip:$port to connection history.", "Saved Device")
     }
 
+    override fun doValidate(): ValidationInfo? {
+        if (tabs.selectedIndex == 0) return validateAddress(ipField, portField)
+        validateAddress(ipPairField, portPairField)?.let { return it }
+        val isValidCode = PAIRING_CODE.matches(pairingCodeField.text.trim())
+        return if (isValidCode) null else ValidationInfo("Please enter the 6-digit pairing code.", pairingCodeField)
+    }
+
+    private fun validateAddress(ip: JBTextField, port: JBTextField): ValidationInfo? {
+        val wireless = WirelessAdbManager.instance
+        return when {
+            !wireless.isValidIp(ip.text) -> ValidationInfo("Please enter a valid IPv4 address (e.g., 192.168.1.50).", ip)
+            !wireless.isValidPort(port.text) -> ValidationInfo("Please enter a valid port number between 1 and 65535.", port)
+            else -> null
+        }
+    }
+
+    /** El diálogo solo llama a este método si [doValidate] no encuentra errores. */
     override fun doOKAction() {
         val wireless = WirelessAdbManager.instance
-        if (tabbedPane.selectedIndex == 0) {
+        if (tabs.selectedIndex == 0) {
             val ip = ipField.text.trim()
-            val port = portField.text.trim().toIntOrNull() ?: 5555
+            val port = portField.text.trim().toInt()
             val name = nameField.text.trim()
-
             val remember = rememberCheckBox.isSelected
-            if (remember) {
-                AdbSettingsState.instance.saveDevice(ip, port, name, autoReconnectCheckBox.isSelected)
-            }
-
-            wireless.connect(ip = ip, port = port, deviceName = name, project = project, remember = remember)
-        } else if (tabbedPane.selectedIndex == 1) {
-            val ip = ipPairField.text.trim()
-            val port = portPairField.text.trim().toIntOrNull() ?: 5555
-            val code = pairingCodeField.text.trim()
-            AdbSettingsState.instance.saveDevice(ip, port, "Paired Device")
-            wireless.pair(ip, port, code, project)
+            if (remember) AdbSettingsState.instance.saveDevice(ip, port, name, autoReconnectCheckBox.isSelected)
+            wireless.connect(ip, port, name, project, remember)
+        } else {
+            wireless.pair(ipPairField.text, portPairField.text.trim().toInt(), pairingCodeField.text, project)
         }
         super.doOKAction()
+    }
+
+    private companion object {
+        val PAIRING_CODE = Regex("[0-9]{6}")
     }
 }

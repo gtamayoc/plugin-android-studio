@@ -2,12 +2,17 @@ package io.github.gtamayoc.devtoolbox.adb
 
 import io.github.gtamayoc.devtoolbox.adb.settings.AdbSettingsState
 import io.github.gtamayoc.devtoolbox.adb.settings.SavedWirelessDevice
+import com.intellij.openapi.util.JDOMUtil
 import com.intellij.util.xmlb.XmlSerializer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class AdbSettingsStateTest {
 
@@ -15,9 +20,6 @@ class AdbSettingsStateTest {
     fun testAddAndRetrieveSavedDevice() {
         val state = AdbSettingsState()
         state.saveDevice("192.168.1.50", 5555, "Test Device")
-
-        assertEquals(1, state.recentWirelessDevices.size)
-        assertEquals("192.168.1.50:5555", state.recentWirelessDevices[0])
 
         assertEquals(1, state.savedDevices.size)
         val dev = state.savedDevices[0]
@@ -69,9 +71,10 @@ class AdbSettingsStateTest {
         assertEquals("10.0.0.99", dev.ip)
         assertEquals(39812, dev.port)
 
-        state.removeSavedDevice("10.0.0.99", 39812)
+        state.deleteSavedDevice("10.0.0.99", 5555)
+        assertEquals(1, state.savedDevices.size)
+        state.deleteSavedDevice("10.0.0.99", 39812)
         assertTrue(state.savedDevices.isEmpty())
-        assertTrue(state.recentWirelessDevices.isEmpty())
     }
 
     @Test
@@ -90,13 +93,24 @@ class AdbSettingsStateTest {
         state.ignoreDevice("RF8M10ABCDE")
         assertEquals(2, state.ignoredDevices.size)
 
-        state.unignoreDevice("emulator-5554")
-        assertFalse(state.isDeviceIgnored("emulator-5554"))
-        assertTrue(state.isDeviceIgnored("RF8M10ABCDE"))
-
         state.clearIgnoredDevices()
         assertTrue(state.ignoredDevices.isEmpty())
         assertFalse(state.isDeviceIgnored("RF8M10ABCDE"))
+    }
+
+    @Test
+    fun testInvalidSavedPackagesAreIgnored() {
+        val state = AdbSettingsState()
+        state.projectPackages = mapOf("/shop" to "com.example;reboot")
+        state.lastSelectedPackage = "$(reboot)"
+
+        assertNull(state.getPackageForProject("/shop"))
+        assertNull(state.getPackageForProject(""))
+
+        state.setPackageForProject("/shop", "com.example.shop")
+        state.setPackageForProject("/shop", "a|b")
+        assertEquals("com.example.shop", state.getPackageForProject("/shop"))
+        assertEquals("com.example.shop", state.lastSelectedPackage)
     }
 
     @Test
@@ -118,10 +132,6 @@ class AdbSettingsStateTest {
         assertEquals("/path/to/adb", restored.customAdbPath)
         assertEquals("com.example.shopapp", restored.lastSelectedPackage)
 
-        assertEquals(2, restored.recentWirelessDevices.size)
-        assertTrue(restored.recentWirelessDevices.contains("192.168.1.100:5555"))
-        assertTrue(restored.recentWirelessDevices.contains("192.168.1.200:43210"))
-
         assertEquals(2, restored.savedDevices.size)
         val dev1 = restored.savedDevices.find { it.ip == "192.168.1.200" }
         assertNotNull(dev1)
@@ -136,5 +146,115 @@ class AdbSettingsStateTest {
         assertEquals(2, restored.ignoredDevices.size)
         assertTrue(restored.isDeviceIgnored("emulator-5554"))
         assertTrue(restored.isDeviceIgnored("USB_DEBUG_123"))
+    }
+
+    @Test
+    fun testOnlyTheLastSavedDevicesAreKept() {
+        val state = AdbSettingsState()
+        for (host in 1..35) state.saveDevice("10.0.0.$host")
+
+        assertEquals(30, state.savedDevices.size)
+        assertEquals("10.0.0.35", state.savedDevices.first().ip)
+
+        state.clearSavedDevices()
+        assertTrue(state.savedDevices.isEmpty())
+    }
+
+    /** Archivo generado por la versión 1.0.0, que además guardaba `recentWirelessDevices` y `lastConnected`. */
+    @Test
+    fun testSettingsFromVersion100AreKept() {
+        val saved = """
+            <AdbSettingsState>
+              <option name="customAdbPath" value="C:\sdk\platform-tools\adb.exe" />
+              <option name="ignoredDevices">
+                <list>
+                  <option value="emulator-5554" />
+                </list>
+              </option>
+              <option name="lastSelectedPackage" value="com.example.shop.debug" />
+              <option name="pollingIntervalSeconds" value="10" />
+              <option name="projectPackages">
+                <map>
+                  <entry key="C:/projects/shop" value="com.example.shop.debug" />
+                </map>
+              </option>
+              <option name="recentWirelessDevices">
+                <list>
+                  <option value="192.168.1.50:5555" />
+                  <option value="192.168.1.60:40123" />
+                </list>
+              </option>
+              <option name="savedDevices">
+                <list>
+                  <SavedWirelessDevice>
+                    <option name="autoReconnect" value="true" />
+                    <option name="ip" value="192.168.1.50" />
+                    <option name="lastConnected" value="1766930000000" />
+                    <option name="name" value="Phone" />
+                  </SavedWirelessDevice>
+                  <SavedWirelessDevice>
+                    <option name="ip" value="192.168.1.60" />
+                    <option name="lastConnected" value="1766930000000" />
+                    <option name="name" value="Tablet" />
+                    <option name="port" value="40123" />
+                  </SavedWirelessDevice>
+                </list>
+              </option>
+            </AdbSettingsState>
+        """.trimIndent()
+
+        val state = AdbSettingsState()
+        state.loadState(XmlSerializer.deserialize(JDOMUtil.load(saved), AdbSettingsState::class.java))
+
+        assertEquals("C:\\sdk\\platform-tools\\adb.exe", state.customAdbPath)
+        assertEquals(listOf("emulator-5554"), state.ignoredDevices)
+        assertEquals("com.example.shop.debug", state.lastSelectedPackage)
+        assertEquals("com.example.shop.debug", state.getPackageForProject("C:/projects/shop"))
+        assertEquals(10, state.pollingIntervalSeconds)
+        assertEquals(
+            listOf(
+                SavedWirelessDevice("192.168.1.50", 5555, "Phone", autoReconnect = true),
+                SavedWirelessDevice("192.168.1.60", 40123, "Tablet")
+            ),
+            state.savedDevices
+        )
+
+        state.saveDevice("192.168.1.70")
+        assertEquals(3, state.savedDevices.size)
+    }
+
+    /** El sondeo, los avisos y el guardado del IDE usan los ajustes desde hilos distintos. */
+    @Test
+    fun testChangesFromSeveralThreadsAreNotLost() {
+        val state = AdbSettingsState()
+        val writers = (1..4).map { writer ->
+            Callable {
+                for (n in 1..200) {
+                    state.ignoreDevice("device-$writer-$n")
+                    state.setPackageForProject("/project-$writer-$n", "com.example.app")
+                    state.saveDevice("10.0.$writer.$n")
+                    state.deleteSavedDevice("10.0.$writer.$n", 5555)
+                }
+            }
+        }
+        val readers = (1..2).map {
+            Callable {
+                repeat(100) {
+                    XmlSerializer.serialize(state)
+                    state.savedDevices.forEach { device -> device.target }
+                }
+            }
+        }
+
+        val pool = Executors.newFixedThreadPool(writers.size + readers.size)
+        try {
+            pool.invokeAll(writers + readers).forEach { it.get(60, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
+
+        assertEquals(800, state.ignoredDevices.toSet().size)
+        assertEquals(800, state.projectPackages.size)
+        assertTrue(state.savedDevices.isEmpty())
     }
 }

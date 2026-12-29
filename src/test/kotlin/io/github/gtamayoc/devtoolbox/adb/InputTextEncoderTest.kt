@@ -17,19 +17,32 @@ class InputTextEncoderTest {
     @Test
     fun testShellCharactersAreQuoted() {
         for (char in listOf('"', '\\', '&', ';', '|', '<', '>', '$', '(', ')', '`')) {
-            assertEquals("'a${char}b'", InputTextEncoder.encode("a${char}b"))
+            assertEquals("input text 'a${char}b'", InputTextEncoder.command("a${char}b"))
         }
     }
 
     @Test
     fun testSingleQuoteIsEscaped() {
-        assertEquals("""'it'\''s'""", InputTextEncoder.encode("it's"))
+        assertEquals("""input text 'it'\''s'""", InputTextEncoder.command("it's"))
     }
 
     @Test
     fun testSpacesBecomePercentS() {
-        assertEquals("'hello%sbig%sworld'", InputTextEncoder.encode("hello big world"))
+        assertEquals("input text 'hello%sbig%sworld'", InputTextEncoder.command("hello big world"))
     }
+
+    @Test
+    fun testPercentSIsSentInTwoCommands() {
+        assertEquals("input text '100%' && input text 's'", InputTextEncoder.command("100%s"))
+
+        for (text in listOf("%s", "a%s b%sc", "%%s", "100% sure", "% s", "%", "50%S")) {
+            assertEquals(text, typedOnDevice(InputTextEncoder.command(text)))
+        }
+    }
+
+    /** Aplica a cada comando la misma conversión que `input text` en Android. */
+    private fun typedOnDevice(command: String): String =
+        command.split(" && ").joinToString("") { it.removePrefix("input text '").removeSuffix("'").replace("%s", " ") }
 
     @Test
     fun testUnsupportedCharacters() {
@@ -41,7 +54,7 @@ class InputTextEncoderTest {
     @Test
     fun testArgumentsReachTheProcessUnchanged() {
         val java = File(System.getProperty("java.home"), "bin/java").path
-        val arguments = listOf(InputTextEncoder.encode("""a "b" \ & ; | < > $ ( ) ` it's"""), "plain", "with space")
+        val arguments = listOf(InputTextEncoder.command("""a "b" \ & ; | < > $ ( ) ` it's"""), "plain", "with space")
 
         val output = SystemProcessRunner.run(
             listOf(java, "-cp", copyEchoClass().path, EchoArguments::class.java.name) + arguments,

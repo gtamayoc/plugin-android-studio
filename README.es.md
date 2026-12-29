@@ -27,25 +27,27 @@ del IDE.
 - Pasar un dispositivo USB a Wi-Fi automáticamente.
 - Guardar dispositivos y reconectarlos al abrir el IDE o al reiniciar el servidor.
 - Ocultar de la lista los dispositivos que no usas y restaurarlos después.
+- Los dispositivos solo se consultan periódicamente mientras la ventana está visible.
 
 ### Control de la app
 
 - Iniciar, reiniciar, detener, borrar datos y desinstalar.
 - Iniciar o reiniciar la app a la espera del depurador.
-- Conceder o revocar todos los permisos en tiempo de ejecución.
+- Conceder o revocar todos los permisos en tiempo de ejecución de tu app, sin cambiar los de otras.
 - Detectar el paquete del proyecto abierto, usar la app en primer plano o elegir una instalada.
 - Abrir la página de la app en los ajustes de Android y consultar su uso de memoria (`dumpsys meminfo`).
-- Instalar un APK desde el disco o extraer uno instalado a la carpeta del proyecto.
+- Instalar un APK desde el disco o extraer una app instalada a la carpeta del proyecto, con todos sus archivos APK.
 
 ### Control del dispositivo
 
-- Pulsar Atrás, Inicio, Recientes o Encendido, activar y desbloquear la pantalla, y escribir texto en el campo activo.
+- Pulsar Atrás, Inicio, Recientes o Encendido, activar la pantalla y escribir texto en el campo activo.
 - Activar o desactivar el Wi-Fi, los datos móviles y el modo avión.
 - Desactivar o restaurar las animaciones del sistema para agilizar las pruebas de interfaz.
 - Restablecer el tamaño y la densidad de la pantalla.
 - Guardar una captura de pantalla en la carpeta del proyecto y reiniciar el dispositivo.
 
-Los comandos se ejecutan en segundo plano, y la consola integrada muestra cada uno con su salida.
+Los comandos se ejecutan en segundo plano, y la consola integrada muestra cada uno con su salida. Conserva las últimas
+500 entradas.
 
 ## Requisitos
 
@@ -88,6 +90,38 @@ La interfaz del plugin está en inglés.
 3. Vuelve a la pestaña **Connect & History** y conéctate con el puerto que aparece en la pantalla principal de
    **Depuración inalámbrica**. No es el mismo que el de emparejamiento.
 
+### Elegir la app
+
+**Target Package** es la app sobre la que actúan los botones y los menús. Cada proyecto conserva la suya. Escríbela o usa
+uno de estos botones:
+
+| Botón | Paquete |
+|---|---|
+| **Detect** | El del proyecto abierto o su variante instalada, como `.debug` |
+| **Current App** | La app en primer plano |
+| **From Device...** | Una de las apps instaladas |
+
+Si el paquete no está instalado, pero sí una de sus variantes, el plugin usa la variante.
+
+### Acciones que piden confirmación
+
+- Desinstalar una app, siempre.
+- Borrar los datos de una variante, si no es el paquete que pediste.
+- Reiniciar el dispositivo.
+- Desactivar el Wi-Fi en un dispositivo conectado por Wi-Fi.
+
+Borrar los datos del paquete que pediste no pide confirmación.
+
+### Archivos APK extraídos
+
+Una app con un solo APK se guarda como `<paquete>_base.apk`. Una con varios, como las instaladas desde Google Play, se
+guarda en la carpeta `<paquete>_apk`. **Install APK...** instala un solo archivo, así que instálalos desde un terminal en
+esa carpeta, con el comando que muestra el aviso:
+
+```bash
+adb install-multiple base.apk split_config.es.apk
+```
+
 ## Solución de problemas
 
 | Problema | Qué probar |
@@ -97,7 +131,8 @@ La interfaz del plugin está en inglés.
 | Falla la conexión Wi-Fi | Comprueba que el equipo y el dispositivo comparten red y que el puerto es el actual: Android lo cambia. |
 | No se detecta el paquete de la app | Escríbelo en **Target Package**, o usa **Current App** o **From Device...**. |
 | No se envía un texto | El comando `input text` de Android solo admite letras latinas sin acentos, cifras y símbolos comunes. |
-| El modo avión no cambia | El comando necesita Android 11 o posterior. |
+| El modo avión no cambia | El comando necesita Android 9 o posterior. |
+| Se omiten algunos permisos | Android solo permite que `adb` cambie los permisos en tiempo de ejecución. |
 
 ## Compilar desde el código
 

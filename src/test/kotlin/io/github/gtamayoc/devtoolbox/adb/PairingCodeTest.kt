@@ -2,7 +2,6 @@ package io.github.gtamayoc.devtoolbox.adb
 
 import io.github.gtamayoc.devtoolbox.adb.model.AdbCommandResult
 import io.github.gtamayoc.devtoolbox.adb.service.AdbCommandExecutor
-import io.github.gtamayoc.devtoolbox.adb.service.AdbLogListener
 import io.github.gtamayoc.devtoolbox.adb.service.ProcessOutput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,15 +39,11 @@ class PairingCodeTest {
             sentCommand = command
             respond()
         })
-        executor.addLogListener(object : AdbLogListener {
-            override fun onCommandLogged(entry: String) {
-                shown += entry
-            }
-        })
+        executor.addLogListener { shown += it }
 
         val result = executor.executeSync(listOf("pair", TARGET, CODE))
 
-        val everything = shown + executor.getLogHistory() + result.toString()
+        val everything = shown + executor.addLogListener { } + result.toString()
         assertTrue(everything.any { "pair $TARGET ******" in it })
         assertFalse("El código aparece en: $everything", everything.any { CODE in it })
         return result

@@ -1,6 +1,5 @@
 package io.github.gtamayoc.devtoolbox.adb.service
 
-import io.github.gtamayoc.devtoolbox.adb.model.AdbCommandResult
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.project.Project
@@ -14,49 +13,22 @@ import java.util.concurrent.CompletableFuture
 @Service(Service.Level.APP)
 class AdbServerManager {
 
-    fun killServer(): CompletableFuture<AdbCommandResult> {
-        return AdbCommandExecutor.instance.executeAsync(listOf("kill-server"))
-    }
-
-    fun startServer(): CompletableFuture<AdbCommandResult> {
-        return AdbCommandExecutor.instance.executeAsync(listOf("start-server"))
-    }
-
+    /** Reinicia el servidor y recupera los dispositivos. Si ya estaba parado, `kill-server` falla y solo se arranca. */
     fun restartServer(project: Project? = null): CompletableFuture<Boolean> {
+        val executor = AdbCommandExecutor.instance
         val notifications = AdbNotificationService.instance
-        notifications.showInfo("ADB Server", "Restarting ADB Server...", project)
+        notifications.showInfo(TITLE, "Restarting ADB Server...", project)
 
-        return killServer().thenCompose { killRes ->
-            if (!killRes.isSuccess && killRes.stderr.contains("Error: ADB binary not found")) {
-                notifications.showError(
-                    "ADB Server Restart Failed",
-                    "ADB binary not found. Please set the ADB path in Settings -> Tools -> Dev Toolbox -> ADB.",
-                    project
-                )
-                CompletableFuture.completedFuture(false)
-            } else {
-                startServer().thenApply { startRes ->
-                    if (startRes.isSuccess) {
-                        notifications.showInfo(
-                            "ADB Server",
-                            "ADB Server restarted successfully.",
-                            project
-                        )
-                        // Trigger device refresh and auto-reconnect after restart
-                        DeviceManagerService.instance.refreshDevices()
-                        WirelessAdbManager.instance.reconnectAutoReconnectDevices(project)
-                        true
-                    } else {
-                        notifications.showError(
-                            "ADB Server Restart Failed",
-                            "Failed to start ADB server:\n${startRes.stderr}",
-                            project
-                        )
-                        false
-                    }
+        return executor.executeAsync(listOf("kill-server"))
+            .thenCompose { executor.executeAsync(listOf("start-server")) }
+            .thenApply { result ->
+                notifications.showResult(result, TITLE, "ADB Server restarted successfully.", "Failed to start ADB server", project)
+                if (result.isSuccess) {
+                    DeviceManagerService.instance.refreshDevices()
+                    WirelessAdbManager.instance.reconnectAutoReconnectDevices(project)
                 }
+                result.isSuccess
             }
-        }
     }
 
     /** Indica si el servidor ADB acepta conexiones, sin arrancarlo: cualquier comando `adb` lo iniciaría. */
@@ -66,6 +38,7 @@ class AdbServerManager {
     }
 
     companion object {
+        private const val TITLE = "ADB Server"
         private const val PORT_VARIABLE = "ANDROID_ADB_SERVER_PORT"
         private const val CONNECT_TIMEOUT_MS = 500
         internal const val DEFAULT_PORT = 5037

@@ -9,31 +9,15 @@ import java.util.concurrent.CompletableFuture
 @Service(Service.Level.APP)
 class DeviceSystemService {
 
-    fun sendKeyEvent(serial: String, keyCode: Int, keyName: String = "Key $keyCode", project: Project? = null): CompletableFuture<AdbCommandResult> {
-        val notifications = AdbNotificationService.instance
-        return AdbCommandExecutor.instance.executeAsync(
-            listOf("-s", serial, "shell", "input", "keyevent", keyCode.toString())
-        ).thenApply { res ->
-            if (res.isSuccess) {
-                notifications.showInfo("Device Input", "Sent $keyName to $serial", project)
-            } else {
-                notifications.showError("Device Input", "Failed to send $keyName:\n${res.fullOutput}", project)
-            }
-            res
-        }
-    }
+    fun sendKeyEvent(serial: String, keyCode: Int, keyName: String, project: Project? = null): CompletableFuture<AdbCommandResult> =
+        runInOrder(serial, listOf("input keyevent $keyCode"))
+            .notifying(INPUT_TITLE, "Sent $keyName to $serial", "Failed to send $keyName to $serial", project)
 
+    /** Enciende la pantalla y retira el bloqueo si no tiene PIN, patrón ni contraseña. */
     fun wakeAndUnlock(serial: String, project: Project? = null): CompletableFuture<AdbCommandResult> {
-        // Send WAKEUP (224) followed by MENU (82) to dismiss keyguard
-        return AdbCommandExecutor.instance.executeAsync(
-            listOf("-s", serial, "shell", "input", "keyevent", "224")
-        ).thenCompose {
-            AdbCommandExecutor.instance.executeAsync(
-                listOf("-s", serial, "shell", "input", "keyevent", "82")
-            )
-        }.thenApply { res ->
-            notifyResult(res, "Device Input", "Device $serial woken & unlocked", "Failed to wake $serial", project)
-        }
+        val success = "Wake and unlock keys sent to $serial. If it has a PIN, pattern or password, enter it on the device."
+        return runInOrder(serial, listOf("input keyevent $KEYCODE_WAKEUP", "input keyevent $KEYCODE_MENU"))
+            .notifying(INPUT_TITLE, success, "Failed to wake $serial", project)
     }
 
     fun sendText(serial: String, rawText: String, project: Project? = null): CompletableFuture<AdbCommandResult> {
@@ -41,67 +25,41 @@ class DeviceSystemService {
         if (unsupported.isNotEmpty()) {
             val message = "Text not sent. Android's 'input text' command only accepts unaccented Latin letters, " +
                     "digits and common symbols. Unsupported: ${unsupported.joinToString(" ")}"
-            AdbNotificationService.instance.showWarning("Device Input", message, project)
-            return CompletableFuture.completedFuture(
-                AdbCommandResult(listOf("input", "text"), exitCode = -1, stdout = "", stderr = message, durationMs = 0)
-            )
+            AdbNotificationService.instance.showWarning(INPUT_TITLE, message, project)
+            return CompletableFuture.completedFuture(AdbCommandResult.notRun(message))
         }
-
-        return AdbCommandExecutor.instance.executeAsync(
-            listOf("-s", serial, "shell", "input", "text", InputTextEncoder.encode(rawText))
-        ).thenApply { res ->
-            if (res.isSuccess) {
-                AdbNotificationService.instance.showInfo("Device Input", "Text sent to $serial", project)
-            } else {
-                AdbNotificationService.instance.showError("Device Input", "Failed to send text:\n${res.fullOutput}", project)
-            }
-            res
-        }
+        return runInOrder(serial, listOf(InputTextEncoder.command(rawText)))
+            .notifying(INPUT_TITLE, "Text sent to $serial", "Failed to send the text to $serial", project)
     }
 
     fun toggleAirplaneMode(serial: String, enable: Boolean, project: Project? = null): CompletableFuture<AdbCommandResult> {
-        val mode = if (enable) "enable" else "disable"
-        return AdbCommandExecutor.instance.executeAsync(
-            listOf("-s", serial, "shell", "cmd", "connectivity", "airplane-mode", mode)
-        ).thenApply { res ->
-            notifyResult(
-                res,
-                "Airplane Mode",
-                "Airplane mode set to $mode on $serial",
-                "Failed to $mode airplane mode on $serial",
-                project
-            )
-        }
+        val action = if (enable) "enable" else "disable"
+        return runInOrder(serial, listOf("cmd connectivity airplane-mode $action"))
+            .notifying("Airplane Mode", "Airplane mode ${action}d on $serial", "Failed to $action airplane mode on $serial", project)
     }
 
-    fun setAnimationsScale(serial: String, scale: Float, project: Project? = null): CompletableFuture<Boolean> {
-        val commands = listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale").map {
-            listOf("-s", serial, "shell", "settings", "put", "global", it, scale.toString())
-        }
+    fun setAnimationsScale(serial: String, scale: Float, project: Project? = null): CompletableFuture<AdbCommandResult> {
         val label = if (scale == 0f) "Animations disabled (0x)" else "Animations restored (1x)"
-        return runInOrder(commands).thenApply { res ->
-            notifyResult(res, "System Settings", "$label on $serial", "Failed to change animations on $serial", project)
-                .isSuccess
-        }
+        return runInOrder(serial, ANIMATION_SETTINGS.map { "settings put global $it $scale" })
+            .notifying("System Settings", "$label on $serial", "Failed to change animations on $serial", project)
     }
 
-    fun resetScreenResolution(serial: String, project: Project? = null): CompletableFuture<Boolean> {
-        val commands = listOf("size", "density").map { listOf("-s", serial, "shell", "wm", it, "reset") }
-        return runInOrder(commands).thenApply { res ->
-            notifyResult(
-                res,
-                "Display Settings",
-                "Screen resolution & density reset to default on $serial",
-                "Failed to reset screen resolution & density on $serial",
-                project
-            ).isSuccess
-        }
-    }
+    fun resetScreenResolution(serial: String, project: Project? = null): CompletableFuture<AdbCommandResult> =
+        runInOrder(serial, listOf("wm size reset", "wm density reset")).notifying(
+            "Display Settings",
+            "Screen resolution & density reset to default on $serial",
+            "Failed to reset screen resolution & density on $serial",
+            project
+        )
+
+    fun reboot(serial: String, project: Project? = null): CompletableFuture<AdbCommandResult> =
+        AdbCommandExecutor.instance.executeAsync(listOf("-s", serial, "reboot"))
+            .notifying("Device Reboot", "Rebooting $serial...", "Failed to reboot $serial", project)
 
     /** Guarda una captura en [targetPath] y borra la copia temporal del dispositivo, aunque falle la descarga. */
-    fun captureScreenshot(serial: String, targetPath: String, project: Project? = null): CompletableFuture<Boolean> {
+    fun captureScreenshot(serial: String, targetPath: String, project: Project? = null): CompletableFuture<AdbCommandResult> {
         val executor = AdbCommandExecutor.instance
-        return executor.executeAsync(listOf("-s", serial, "shell", "screencap", "-p", REMOTE_SCREENSHOT))
+        return executor.shellAction(serial, "screencap", "-p", REMOTE_SCREENSHOT)
             .thenCompose { captured ->
                 if (!captured.isSuccess) {
                     CompletableFuture.completedFuture(captured)
@@ -109,42 +67,30 @@ class DeviceSystemService {
                     executor.executeAsync(listOf("-s", serial, "pull", REMOTE_SCREENSHOT, targetPath))
                 }
             }
-            .thenCompose { result ->
-                executor.executeAsync(listOf("-s", serial, "shell", "rm", "-f", REMOTE_SCREENSHOT)).thenApply { result }
-            }
-            .thenApply { result ->
-                notifyResult(result, "Screenshot", "Saved to $targetPath", "Screenshot failed", project).isSuccess
-            }
+            .thenCompose { result -> executor.shellAction(serial, "rm", "-f", REMOTE_SCREENSHOT).thenApply { result } }
+            .notifying("Screenshot", "Saved to $targetPath", "Screenshot failed", project)
     }
 
-    /** Ejecuta los comandos uno tras otro y se detiene en el primero que falla. */
-    private fun runInOrder(commands: List<List<String>>): CompletableFuture<AdbCommandResult> {
+    /** Ejecuta los comandos uno tras otro en el dispositivo y se detiene en el primero que falla. */
+    private fun runInOrder(serial: String, commands: List<String>): CompletableFuture<AdbCommandResult> {
         val executor = AdbCommandExecutor.instance
-        return commands.drop(1).fold(executor.executeAsync(commands.first())) { previous, command ->
-            previous.thenCompose { res ->
-                if (res.isSuccess) executor.executeAsync(command) else CompletableFuture.completedFuture(res)
+        return commands.drop(1).fold(executor.shellAction(serial, commands.first())) { previous, command ->
+            previous.thenCompose { result ->
+                if (result.isSuccess) executor.shellAction(serial, command) else CompletableFuture.completedFuture(result)
             }
         }
     }
 
-    private fun notifyResult(
-        result: AdbCommandResult,
-        title: String,
-        success: String,
-        failure: String,
-        project: Project?
-    ): AdbCommandResult {
-        val notifications = AdbNotificationService.instance
-        if (result.isSuccess) {
-            notifications.showInfo(title, success, project)
-        } else {
-            notifications.showError(title, "$failure:\n${result.fullOutput}", project)
-        }
-        return result
-    }
+    private fun CompletableFuture<AdbCommandResult>.notifying(title: String, success: String, failure: String, project: Project?) =
+        thenApply { AdbNotificationService.instance.showResult(it, title, success, failure, project) }
 
     companion object {
+        private const val INPUT_TITLE = "Device Input"
+        private const val KEYCODE_WAKEUP = 224
+        private const val KEYCODE_MENU = 82
         private const val REMOTE_SCREENSHOT = "/sdcard/screen_tmp.png"
+        private val ANIMATION_SETTINGS =
+            listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
 
         val instance: DeviceSystemService
             get() = ApplicationManager.getApplication().getService(DeviceSystemService::class.java)

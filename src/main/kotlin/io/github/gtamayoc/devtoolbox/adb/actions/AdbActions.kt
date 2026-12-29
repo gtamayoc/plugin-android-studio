@@ -2,7 +2,6 @@ package io.github.gtamayoc.devtoolbox.adb.actions
 
 import io.github.gtamayoc.devtoolbox.adb.model.AdbDevice
 import io.github.gtamayoc.devtoolbox.adb.service.AdbNotificationService
-import io.github.gtamayoc.devtoolbox.adb.service.AdbPathResolver
 import io.github.gtamayoc.devtoolbox.adb.service.AdbServerManager
 import io.github.gtamayoc.devtoolbox.adb.service.AppActionService
 import io.github.gtamayoc.devtoolbox.adb.service.DeviceManagerService
@@ -10,88 +9,92 @@ import io.github.gtamayoc.devtoolbox.adb.service.DeviceNetworkService
 import io.github.gtamayoc.devtoolbox.adb.service.DeviceSystemService
 import io.github.gtamayoc.devtoolbox.adb.service.PermissionService
 import io.github.gtamayoc.devtoolbox.adb.service.WirelessAdbManager
+import io.github.gtamayoc.devtoolbox.adb.service.confirm
 import io.github.gtamayoc.devtoolbox.adb.service.thenOnUiThread
 import io.github.gtamayoc.devtoolbox.adb.settings.AdbSettingsState
 import io.github.gtamayoc.devtoolbox.adb.ui.AddSavedDeviceDialog
 import io.github.gtamayoc.devtoolbox.adb.ui.ConnectWifiDialog
 import com.intellij.openapi.actionSystem.ActionUpdateThread
-import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
-import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.popup.JBPopupFactory
-import com.intellij.openapi.wm.WindowManager
-import javax.swing.SwingUtilities
+import com.intellij.openapi.wm.IdeFocusManager
+import java.util.concurrent.CompletableFuture.completedFuture
 
-fun resolveActiveProject(e: AnActionEvent?): Project? {
-    if (e != null) {
-        val proj = e.project ?: e.getData(CommonDataKeys.PROJECT)
-        if (proj != null && proj.isOpen && !proj.isDisposed) {
-            return proj
-        }
+/**
+ * Proyecto de la acción o, si se lanza desde una ventana sin proyecto, el de la última ventana usada. Si no se sabe cuál
+ * es, no se elige uno cualquiera: la acción cambiaría la app de otro proyecto.
+ */
+internal fun resolveActiveProject(e: AnActionEvent): Project? =
+    e.project
+        ?: IdeFocusManager.getGlobalInstance().lastFocusedFrame?.project
+        ?: ProjectManager.getInstance().openProjects.singleOrNull()
+
+/** Devuelve true o false según el botón pulsado, o null si se cancela o se cierra el diálogo. */
+private fun chooseEnableOrDisable(project: Project?, title: String, message: String, yes: String, no: String): Boolean? =
+    when (Messages.showYesNoCancelDialog(project, message, title, yes, no, Messages.getCancelButton(), Messages.getQuestionIcon())) {
+        Messages.YES -> true
+        Messages.NO -> false
+        else -> null
     }
 
-    val openProjects = ProjectManager.getInstance().openProjects.filter { it.isOpen && !it.isDisposed }
-    if (openProjects.size == 1) return openProjects[0]
-
-    try {
-        val focusedWindow = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow
-        if (focusedWindow != null) {
-            val windowManager = WindowManager.getInstance()
-            for (p in openProjects) {
-                val frame = windowManager.getFrame(p)
-                if (frame != null && (frame == focusedWindow || SwingUtilities.isDescendingFrom(focusedWindow, frame))) {
-                    return p
-                }
-            }
-        }
-    } catch (_: Throwable) {
-    }
-
-    return openProjects.firstOrNull()
+/** Acción disponible también durante la indexación: `adb` no depende de los índices del IDE. */
+abstract class AdbAction(text: String, description: String) : DumbAwareAction(text, description, null) {
+    final override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 }
 
-/** Acción sobre un dispositivo: lo busca en segundo plano y continúa en el hilo de interfaz. */
-abstract class BaseDeviceAction(text: String, description: String) : AnAction(text, description, null) {
-    override fun update(e: AnActionEvent) {
-        // Keep action enabled so menus and submenus are always open and accessible
-        e.presentation.isEnabled = true
+/** Paquete escrito en el panel. Tiene prioridad sobre el guardado: el menú debe actuar sobre la app que se ve. */
+internal val TARGET_PACKAGE: DataKey<String> = DataKey.create("io.github.gtamayoc.devtoolbox.targetPackage")
+
+/** Busca el dispositivo en segundo plano y continúa con él en el hilo de interfaz. Si no hay ninguno, explica por qué. */
+private fun AdbAction.withOnlineDevice(project: Project?, action: (AdbDevice) -> Unit) {
+    val devices = DeviceManagerService.instance
+    devices.findActiveDevice().thenOnUiThread(project) { device ->
+        if (device != null && device.isOnline) {
+            action(device)
+        } else {
+            val error = devices.lastError
+            val message = if (error != null) "ADB could not list the devices:\n$error" else
+                "No online Android device detected via ADB.\nPlease connect a device via USB or Wi-Fi (Tools -> Dev Toolbox -> ADB -> Connect via Wi-Fi)."
+            Messages.showWarningDialog(message, templatePresentation.text ?: "ADB Action")
+        }
     }
+}
 
-    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
-
+/** Acción sobre un dispositivo. */
+abstract class BaseDeviceAction(text: String, description: String) : AdbAction(text, description) {
     final override fun actionPerformed(e: AnActionEvent) {
         val project = resolveActiveProject(e)
-        DeviceManagerService.instance.findActiveDevice().thenOnUiThread(project) { device ->
-            if (device == null || !device.isOnline) {
-                Messages.showWarningDialog(
-                    "No online Android device detected via ADB.\nPlease connect a device via USB or Wi-Fi (Tools -> Dev Toolbox -> ADB -> Connect via Wi-Fi).",
-                    templatePresentation.text ?: "ADB Action"
-                )
-            } else {
-                perform(device, project)
-            }
-        }
+        withOnlineDevice(project) { perform(it, project) }
     }
 
     protected abstract fun perform(device: AdbDevice, project: Project?)
 }
 
-/** Acción sobre la app del proyecto: además del dispositivo, necesita detectar el paquete. */
-abstract class BaseAppAction(text: String, description: String) : BaseDeviceAction(text, description) {
-    final override fun perform(device: AdbDevice, project: Project?) {
-        AppActionService.instance.detectCurrentProjectPackage(project, device.serial).thenOnUiThread(project) { pkg ->
-            if (pkg.isEmpty()) {
-                val projName = project?.name ?: "active project"
-                Messages.showWarningDialog(
-                    "No target Android application package detected for project '$projName'.\nConfigure it in the Dev Toolbox ADB tab.",
-                    templatePresentation.text ?: "ADB Action"
-                )
-            } else {
-                perform(device.serial, pkg, project)
+/** Acción sobre una app: la escrita en el panel o, si no se lanza desde él, la del proyecto. */
+abstract class BaseAppAction(text: String, description: String) : AdbAction(text, description) {
+    final override fun actionPerformed(e: AnActionEvent) {
+        val project = resolveActiveProject(e)
+        val typed = e.getData(TARGET_PACKAGE).orEmpty().trim()
+        val service = AppActionService.instance
+        withOnlineDevice(project) { device ->
+            service.setProjectPackage(project, typed)
+            val target = if (typed.isEmpty()) service.detectCurrentProjectPackage(project, device.serial) else completedFuture(typed)
+            target.thenOnUiThread(project) { pkg ->
+                if (pkg.isEmpty()) {
+                    val projName = project?.name ?: "active project"
+                    Messages.showWarningDialog(
+                        "No target Android application package detected for project '$projName'.\nConfigure it in the Dev Toolbox ADB tab.",
+                        templatePresentation.text ?: "ADB Action"
+                    )
+                } else {
+                    perform(device.serial, pkg, project)
+                }
             }
         }
     }
@@ -101,20 +104,16 @@ abstract class BaseAppAction(text: String, description: String) : BaseDeviceActi
 
 // ----------------- Server & Connection Actions -----------------
 
-class RestartAdbServerAction : AnAction("Restart ADB Server", "Kill and restart the local ADB daemon", null) {
+class RestartAdbServerAction : AdbAction("Restart ADB Server", "Kill and restart the local ADB daemon") {
     override fun actionPerformed(e: AnActionEvent) {
         AdbServerManager.instance.restartServer(e.project)
     }
-
-    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 }
 
-class ConnectWifiAction : AnAction("Connect via Wi-Fi...", "Connect or pair a wireless device over TCP/IP", null) {
+class ConnectWifiAction : AdbAction("Connect via Wi-Fi...", "Connect or pair a wireless device over TCP/IP") {
     override fun actionPerformed(e: AnActionEvent) {
         ConnectWifiDialog(e.project).show()
     }
-
-    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 }
 
 class AutoConnectUsbWifiAction : BaseDeviceAction("Switch USB to Wi-Fi (Auto)", "Detect IP, enable TCP/IP, and connect wirelessly") {
@@ -123,23 +122,19 @@ class AutoConnectUsbWifiAction : BaseDeviceAction("Switch USB to Wi-Fi (Auto)", 
     }
 }
 
-class ReconnectSavedDevicesAction : AnAction("Reconnect Saved Wi-Fi Devices", "Reconnect all previously saved wireless devices", null) {
+class ReconnectSavedDevicesAction : AdbAction("Reconnect Saved Wi-Fi Devices", "Reconnect all previously saved wireless devices") {
     override fun actionPerformed(e: AnActionEvent) {
         WirelessAdbManager.instance.reconnectAllSavedDevices(e.project)
     }
-
-    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 }
 
-class AddSavedDeviceAction : AnAction("Add Saved Wi-Fi Device...", "Add a new device to saved wireless catalog", null) {
+class AddSavedDeviceAction : AdbAction("Add Saved Wi-Fi Device...", "Add a new device to saved wireless catalog") {
     override fun actionPerformed(e: AnActionEvent) {
         AddSavedDeviceDialog(e.project).show()
     }
-
-    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 }
 
-class DisconnectDeviceAction : AnAction("Disconnect Current Device", "Disconnect Wi-Fi connection or hide USB device", null) {
+class DisconnectDeviceAction : AdbAction("Disconnect Current Device", "Disconnect Wi-Fi connection or hide USB device") {
     override fun actionPerformed(e: AnActionEvent) {
         val project = resolveActiveProject(e)
         DeviceManagerService.instance.findActiveDevice().thenOnUiThread(project) { device ->
@@ -152,20 +147,19 @@ class DisconnectDeviceAction : AnAction("Disconnect Current Device", "Disconnect
     }
 
     override fun update(e: AnActionEvent) {
-        val device = DeviceManagerService.instance.selectedDevice
-            ?: DeviceManagerService.instance.getDevices().firstOrNull()
-        e.presentation.isEnabled = true
-        if (device != null) {
-            e.presentation.text = if (device.isWifi) "Disconnect ${device.serial}" else "Hide/Remove ${device.serial}"
-        } else {
-            e.presentation.text = "Disconnect Current Device"
+        // Sin sondeo la lista puede ser antigua: el menú no debe nombrar un dispositivo que quizá ya no está.
+        val device = DeviceManagerService.instance.takeIf { it.isPolling }?.selectedDevice
+        val text = when {
+            device == null -> "Disconnect Current Device"
+            device.isWifi -> "Disconnect ${device.serial}"
+            else -> "Hide/Remove ${device.serial}"
         }
+        // Los nombres de «Wireless debugging» contienen `_`, que en un menú marcaría un atajo de teclado.
+        e.presentation.setText(text, false)
     }
-
-    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 }
 
-class UnhideDevicesAction : AnAction("Clear Hidden Devices", "Restore all ignored/hidden devices to the active list", null) {
+class UnhideDevicesAction : AdbAction("Clear Hidden Devices", "Restore all ignored/hidden devices to the active list") {
     override fun actionPerformed(e: AnActionEvent) {
         DeviceManagerService.instance.unhideAllDevices()
         AdbNotificationService.instance.showInfo(
@@ -180,8 +174,6 @@ class UnhideDevicesAction : AnAction("Clear Hidden Devices", "Restore all ignore
         e.presentation.isEnabled = ignored.isNotEmpty()
         e.presentation.text = if (ignored.isNotEmpty()) "Clear Hidden Devices (${ignored.size})" else "Clear Hidden Devices"
     }
-
-    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 }
 
 // ----------------- App Lifecycle & Tools Actions -----------------
@@ -218,14 +210,7 @@ class ClearAppDataAndRestartAction : BaseAppAction("ADB Clear App Data and Resta
 
 class UninstallAppAction : BaseAppAction("ADB Uninstall App", "Uninstall the target application from device") {
     override fun perform(serial: String, pkg: String, project: Project?) {
-        val confirm = Messages.showYesNoDialog(
-            "Uninstall $pkg from $serial?",
-            "Confirm Uninstall",
-            Messages.getQuestionIcon()
-        )
-        if (confirm == Messages.YES) {
-            AppActionService.instance.uninstall(serial, pkg, project = project)
-        }
+        AppActionService.instance.uninstall(serial, pkg, project = project)
     }
 }
 
@@ -235,11 +220,7 @@ class InspectFocusedAppAction : BaseDeviceAction("Inspect Top Focused App", "Det
         AppActionService.instance.getCurrentFocusedActivity(serial).thenOnUiThread(project) { comp ->
             if (comp != null) {
                 val pkg = comp.split("/").first()
-                if (project != null) {
-                    AppActionService.instance.setProjectPackage(project, pkg)
-                } else {
-                    AdbSettingsState.instance.lastSelectedPackage = pkg
-                }
+                AppActionService.instance.setProjectPackage(project, pkg)
                 Messages.showInfoMessage("Current Focused Window:\n$comp\n\nTarget package set to: $pkg", "Focused App")
             } else {
                 Messages.showWarningDialog("Could not determine current focused window.", "Focused App")
@@ -318,8 +299,10 @@ class EnableWifiAction : BaseDeviceAction("ADB Enable Wi-Fi", "Enable Wi-Fi on t
 
 class DisableWifiAction : BaseDeviceAction("ADB Disable Wi-Fi", "Disable Wi-Fi on the target device") {
     override fun perform(device: AdbDevice, project: Project?) {
-        val serial = device.serial
-        DeviceNetworkService.instance.disableWifi(serial, project = project)
+        val question = "${device.serial} is connected over Wi-Fi. Disabling it will also disconnect the device from ADB.\n\n" +
+                "Disable Wi-Fi?"
+        if (device.isWifi && !confirm(project, "Disable Wi-Fi", question, "Disable Wi-Fi")) return
+        DeviceNetworkService.instance.disableWifi(device.serial, project)
     }
 }
 
@@ -339,9 +322,12 @@ class DisableMobileDataAction : BaseDeviceAction("ADB Disable Mobile Data", "Dis
 
 class ToggleAirplaneModeAction : BaseDeviceAction("Toggle Airplane Mode", "Enable or disable airplane mode") {
     override fun perform(device: AdbDevice, project: Project?) {
-        val serial = device.serial
-        val confirm = Messages.showYesNoDialog("Enable Airplane Mode? (Select No to disable)", "Airplane Mode", Messages.getQuestionIcon())
-        DeviceSystemService.instance.toggleAirplaneMode(serial, enable = (confirm == Messages.YES), project = project)
+        val warning = if (!device.isWifi) "" else
+            "\n\nThe device is connected over Wi-Fi: enabling airplane mode will also disconnect it from ADB."
+        val enable = chooseEnableOrDisable(
+            project, "Airplane Mode", "Change airplane mode on ${device.serial}?$warning", "Enable", "Disable"
+        ) ?: return
+        DeviceSystemService.instance.toggleAirplaneMode(device.serial, enable, project)
     }
 }
 
@@ -394,10 +380,10 @@ class SendTextInputAction : BaseDeviceAction("Send Text to Field...", "Type text
 
 class ToggleFastAnimationsAction : BaseDeviceAction("Toggle Fast Animations (0x / 1x)", "Disable all system animations for faster testing") {
     override fun perform(device: AdbDevice, project: Project?) {
-        val serial = device.serial
-        val choice = Messages.showYesNoDialog("Set animations to 0x (Fast Testing)? Select No to restore 1x.", "System Animations", Messages.getQuestionIcon())
-        val scale = if (choice == Messages.YES) 0f else 1f
-        DeviceSystemService.instance.setAnimationsScale(serial, scale, project)
+        val disable = chooseEnableOrDisable(
+            project, "System Animations", "Change the system animations on ${device.serial}?", "Disable (0x)", "Restore (1x)"
+        ) ?: return
+        DeviceSystemService.instance.setAnimationsScale(device.serial, if (disable) 0f else 1f, project)
     }
 }
 
@@ -410,7 +396,7 @@ class ResetScreenAction : BaseDeviceAction("Reset Screen Density & Size", "Resto
 
 // ----------------- Quick Operations Popup (Ctrl+Alt+Shift+A) -----------------
 
-class AdbQuickMenuAction : AnAction("ADB Operations Popup...", "Quick popup of all ADB actions", null) {
+class AdbQuickMenuAction : AdbAction("ADB Operations Popup...", "Quick popup of all ADB actions") {
     override fun actionPerformed(e: AnActionEvent) {
         val group = DefaultActionGroup().apply {
             // Permissions
@@ -468,6 +454,4 @@ class AdbQuickMenuAction : AnAction("ADB Operations Popup...", "Quick popup of a
         )
         popup.showInBestPositionFor(e.dataContext)
     }
-
-    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 }

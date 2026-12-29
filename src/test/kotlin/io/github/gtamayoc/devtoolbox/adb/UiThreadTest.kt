@@ -1,11 +1,7 @@
 package io.github.gtamayoc.devtoolbox.adb
 
-import com.intellij.openapi.actionSystem.AnAction
-import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.TestActionEvent
 import com.intellij.ui.components.JBTextField
 import io.github.gtamayoc.devtoolbox.adb.actions.KillAppAction
 import io.github.gtamayoc.devtoolbox.adb.service.AdbCommandExecutor
@@ -26,7 +22,8 @@ class UiThreadTest : AdbPlatformTestCase() {
         respondWithDevice()
         val panel = AdbToolsPanel(project)
         try {
-            PlatformTestUtil.waitWithEventsDispatching("El panel no consultó los dispositivos", { ranDevices() }, 10)
+            panel.visibilityChanged(true)
+            waitUntil("El panel no consultó los dispositivos") { deviceQueries() > 0 }
             assertFalse(ranOnUiThread)
         } finally {
             Disposer.dispose(panel)
@@ -39,11 +36,9 @@ class UiThreadTest : AdbPlatformTestCase() {
 
         perform(KillAppAction())
 
-        PlatformTestUtil.waitWithEventsDispatching(
-            "La acción no detuvo la app",
-            { commands().any { it.args == listOf("-s", SERIAL, "shell", "am", "force-stop", PACKAGE) } },
-            10
-        )
+        waitUntil("La acción no detuvo la app") {
+            commands().any { it.args == listOf("-s", SERIAL, "shell", "am", "force-stop", PACKAGE) }
+        }
         assertFalse(ranOnUiThread)
     }
 
@@ -54,27 +49,20 @@ class UiThreadTest : AdbPlatformTestCase() {
 
         assertTrue(fillIfUnchanged(field, "com.example.typed", "com.example.detected"))
         assertEquals("com.example.detected", field.text)
+        assertTrue("Ya lo muestra", fillIfUnchanged(field, "com.example.typed", "com.example.detected"))
     }
 
     /** Fuera del método de test: JUnit tomaría por un test la función que Kotlin genera para el Runnable. */
     private fun loggedErrorOf(action: () -> Unit): Throwable =
         LoggedErrorProcessor.executeAndReturnLoggedError { action() }
 
-    private fun perform(action: AnAction) =
-        action.actionPerformed(TestActionEvent.createTestEvent(action, SimpleDataContext.getProjectContext(project)))
-
     private fun respondWithDevice() {
         respond = { args ->
             when {
-                args.first() == "devices" -> ProcessOutput(0, "List of devices attached\n$SERIAL device model:Pixel")
+                args.first() == "devices" -> devicesOutput(SERIAL)
                 "path" in args -> ProcessOutput(0, "package:/data/app/base.apk")
                 else -> ProcessOutput(0)
             }
         }
-    }
-
-    private companion object {
-        const val SERIAL = "emulator-5554"
-        const val PACKAGE = "com.example.app"
     }
 }

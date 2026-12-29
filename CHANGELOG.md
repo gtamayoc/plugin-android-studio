@@ -6,6 +6,66 @@ All notable changes to Dev Toolbox are listed here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Devices are queried periodically only while the **Dev Toolbox** window is visible, and once before each menu action.
+  Opening a project runs `adb` only if there are saved devices with auto-reconnect.
+- A new polling interval applies without restarting the IDE.
+- The console no longer logs the periodic queries unless they fail. It keeps the last 500 entries and shows up to 200
+  lines of each one.
+- Clearing the data of an app asks for confirmation if the installed app is a variant of the requested one, such as
+  `.debug`. This question and the one for uninstalling show the real package name.
+- Rebooting a device, and turning off Wi-Fi on a device connected over Wi-Fi, ask for confirmation.
+- Extracting an app copies all its APK files. If there are several, they go to a `<package>_apk` folder.
+- Granting permissions takes two `adb` calls instead of one per permission, and the result tells granted, skipped and
+  failed permissions apart.
+- Looking for an installed variant takes one query instead of one per variant.
+- **Test ADB Path** runs `adb version` instead of only checking that the file exists.
+- The plugin warns once if the custom `adb` path is not valid, and says which `adb` it uses instead.
+- ADB menu actions are available while the IDE is indexing.
+
+### Fixed
+
+**App**
+
+- Revoking permissions reset those of every app on the device. It now changes only the chosen app.
+- The menus in the tool window could act on the previously saved package instead of the one shown in **Target Package**.
+- A project without a package could use the one chosen in another project.
+- The chosen package was replaced if it was not installed on the current device.
+- "Started" and "Killed" were shown even if Android reported an error or the app was not installed.
+- A restart continued after its first step failed.
+- Starting with the debugger waited until the command timed out.
+- The app was not started correctly if it had several launcher icons.
+- **Inspect Top Focused App** did not update **Target Package**, and did not work on Android 9 and earlier.
+- An `applicationId` in a commented line was detected as the project package.
+
+**Devices**
+
+- The device list could look empty during an update, and requests made during an update were lost.
+- Errors from `adb devices` were not shown.
+- Devices found through **Wireless debugging** were treated as USB devices.
+- Devices with the `no permissions` state were not recognized.
+- Pairing saved the temporary pairing port as if it could be used to connect.
+- **USB → Wi-Fi** could use the mobile data or VPN address, and ran on devices already connected over Wi-Fi.
+- Underscores in device names were missing from the menus.
+
+**Device controls**
+
+- Closing the airplane mode or animations dialog changed the setting. It now does nothing.
+- On Android 8 and earlier, Wi-Fi was reported as changed when it was not.
+- `%s` was typed as a space.
+
+**Forms and settings**
+
+- Forms accepted invalid ports and pairing codes, and double-clicking an empty area of the table started a connection.
+- Canceling one of the **Add Device...** dialogs saved the device anyway.
+- Notifications did not show text between `<` and `>`.
+
+### Security
+
+- Package and permission names are validated before they are sent to the device shell, so a project file or an app
+  cannot run commands on the device.
+
 ## [1.0.0] - 2026-12-28
 
 First version.
