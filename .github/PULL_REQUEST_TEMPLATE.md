@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] `./gradlew check buildPlugin verifyPlugin` passes.
+- [ ] `./gradlew check buildPlugin` passes. GitHub Actions verifies the IDEs.
 - [ ] New behavior has tests.
 - [ ] `README.md` and `README.es.md` describe the same features.
 - [ ] `CHANGELOG.md` lists the change under **Unreleased**.

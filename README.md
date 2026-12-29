@@ -51,8 +51,17 @@ Commands run in the background, and the built-in console shows each one with its
 
 ## Requirements
 
-- Android Studio or IntelliJ IDEA 2023.3 or later (build 233+). Compatibility is checked with JetBrains Plugin Verifier
-  against 2023.3, 2024.3 and 2026.1.
+- One of these IDEs, version 2023.3 or later (build 233+):
+
+  | IDE | Android projects | Versions checked with JetBrains Plugin Verifier |
+  |---|---|---|
+  | Android Studio | Native, Kotlin Multiplatform, Flutter | 2023.3 and 2026.2 |
+  | IntelliJ IDEA | Native, Kotlin Multiplatform, Flutter | 2023.3, 2024.3, 2026.1 and 2026.3 |
+  | Rider | .NET MAUI | 2023.3 and 2026.3 |
+  | WebStorm | React Native | 2023.3 and 2026.3 |
+
+  The other JetBrains IDEs, such as PyCharm, PhpStorm, GoLand or CLion, are on standby: the plugin only covers Android for
+  now, so it is not checked in them. It uses only the common part of the platform, so it may work.
 - `adb`, included in the Android SDK Platform-Tools. The plugin uses the first one it finds, in this order:
   1. The path set in **Settings → Tools → Dev Toolbelt → ADB**.
   2. The default Android SDK folder for your operating system.
@@ -127,7 +136,7 @@ adb install-multiple base.apk split_config.en.apk
 | "does not answer" when connecting | The device is not on the computer's network. Turn on its Wi-Fi and check its IP address. |
 | "port ... is closed" when connecting | Turn on **Wireless debugging**. If only the port changed, the plugin finds it and saves it. |
 | The device rejects the connection | Accept the prompt on its screen, or pair it again in **Pair (Android 11+)**. |
-| The app package is not detected | Type it in **Target Package**, or use **Current App** or **From Device...**. |
+| The app package is not detected | Type it in **Target Package**, or use **Current App** or **From Device...**. **Detect** reads Gradle files and Android manifests, so it does not find the package of a .NET MAUI project. |
 | Some text is not sent | Android's `input text` command only accepts unaccented Latin letters, digits and common symbols. |
 | Airplane mode does not change | The command requires Android 9 or later. |
 | Some permissions are skipped | Android only lets `adb` change runtime permissions. |
@@ -181,5 +190,5 @@ Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.m
 Released under the [MIT license](LICENSE). The version on JetBrains Marketplace also has an [end user agreement](EULA.md) with
 the same terms.
 
-Android and Android Studio are trademarks of Google LLC. IntelliJ IDEA is a trademark of JetBrains s.r.o. This project is
-not affiliated with either company.
+Android and Android Studio are trademarks of Google LLC. IntelliJ IDEA, Rider, WebStorm and the other
+JetBrains IDEs are trademarks of JetBrains s.r.o. This project is not affiliated with either company.
