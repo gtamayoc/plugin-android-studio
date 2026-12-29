@@ -6,6 +6,8 @@ All notable changes to Dev Toolbox are listed here. The format is based on
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
 ### Changed
 
 - Devices are queried periodically only while the **Dev Toolbox** window is visible, and once before each menu action.
@@ -26,8 +28,6 @@ All notable changes to Dev Toolbox are listed here. The format is based on
 
 ### Fixed
 
-**App**
-
 - Revoking permissions reset those of every app on the device. It now changes only the chosen app.
 - The menus in the tool window could act on the previously saved package instead of the one shown in **Target Package**.
 - A project without a package could use the one chosen in another project.
@@ -38,9 +38,6 @@ All notable changes to Dev Toolbox are listed here. The format is based on
 - The app was not started correctly if it had several launcher icons.
 - **Inspect Top Focused App** did not update **Target Package**, and did not work on Android 9 and earlier.
 - An `applicationId` in a commented line was detected as the project package.
-
-**Devices**
-
 - The device list could look empty during an update, and requests made during an update were lost.
 - Errors from `adb devices` were not shown.
 - Devices found through **Wireless debugging** were treated as USB devices.
@@ -48,15 +45,9 @@ All notable changes to Dev Toolbox are listed here. The format is based on
 - Pairing saved the temporary pairing port as if it could be used to connect.
 - **USB → Wi-Fi** could use the mobile data or VPN address, and ran on devices already connected over Wi-Fi.
 - Underscores in device names were missing from the menus.
-
-**Device controls**
-
 - Closing the airplane mode or animations dialog changed the setting. It now does nothing.
 - On Android 8 and earlier, Wi-Fi was reported as changed when it was not.
-- `%s` was typed as a space.
-
-**Forms and settings**
-
+- `%s` in the text sent to a device was typed as a space.
 - Forms accepted invalid ports and pairing codes, and double-clicking an empty area of the table started a connection.
 - Canceling one of the **Add Device...** dialogs saved the device anyway.
 - Notifications did not show text between `<` and `>`.
@@ -88,4 +79,5 @@ First version.
 - Text sent to the device is quoted, so the device shell does not interpret it.
 
 [Unreleased]: https://github.com/gtamayoc/plugin-android-studio/commits/main
+[1.1.0]: https://github.com/gtamayoc/plugin-android-studio/commits/main
 [1.0.0]: https://github.com/gtamayoc/plugin-android-studio/commits/main

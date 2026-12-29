@@ -59,7 +59,7 @@ Commands run in the background, and the built-in console shows each one with its
 
 ## Installation
 
-1. [Build the plugin](#build-from-source) to get `build/distributions/dev-toolbox-1.0.0.zip`.
+1. [Build the plugin](#build-from-source) to get `build/distributions/dev-toolbox-1.1.0.zip`.
 2. In the IDE, open **Settings → Plugins**.
 3. Click the gear icon ⚙ → **Install Plugin from Disk...** and choose the `.zip` file.
 4. Restart the IDE if it asks you to.
@@ -141,7 +141,7 @@ cd plugin-android-studio
 On Windows, use `gradlew.bat check buildPlugin`. `check` runs the tests and `buildPlugin` creates the package:
 
 ```
-build/distributions/dev-toolbox-1.0.0.zip
+build/distributions/dev-toolbox-1.1.0.zip
 ```
 
 To try the plugin in a separate IDE instance, run `./gradlew runIde`. To check compatibility, see

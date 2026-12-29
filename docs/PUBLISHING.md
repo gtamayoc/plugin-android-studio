@@ -27,12 +27,12 @@ Then turn on **Settings → Advanced Security → Private vulnerability reportin
 
 1. Change `version` in `build.gradle.kts`, and the ZIP file name in `README.md` and `README.es.md`.
 2. In `CHANGELOG.md`, move the **Unreleased** changes to a section for the new version. The build uses that section as the
-   plugin's change notes.
+   plugin's change notes. Write a single list under each heading: the build leaves out any list after the first one.
 3. Run `./gradlew check buildPlugin verifyPlugin`.
 4. Commit and push, then create the release:
 
    ```bash
-   gh release create v1.0.0 build/distributions/dev-toolbox-1.0.0.zip --title "Dev Toolbox 1.0.0"
+   gh release create v1.1.0 build/distributions/dev-toolbox-1.1.0.zip --title "Dev Toolbox 1.1.0"
    ```
 
 ## Rename the repository
