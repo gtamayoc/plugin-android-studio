@@ -53,8 +53,17 @@ Los comandos se ejecutan en segundo plano, y la consola integrada muestra cada u
 
 ## Requisitos
 
-- Android Studio o IntelliJ IDEA 2023.3 o posterior (build 233+). La compatibilidad se comprueba con JetBrains Plugin
-  Verifier en 2023.3, 2024.3 y 2026.1.
+- Uno de estos IDE, versión 2023.3 o posterior (build 233+):
+
+  | IDE | Proyectos Android | Versiones comprobadas con JetBrains Plugin Verifier |
+  |---|---|---|
+  | Android Studio | Nativos, Kotlin Multiplatform, Flutter | 2023.3 y 2026.2 |
+  | IntelliJ IDEA | Nativos, Kotlin Multiplatform, Flutter | 2023.3, 2024.3, 2026.1 y 2026.3 |
+  | Rider | .NET MAUI | 2023.3 y 2026.3 |
+  | WebStorm | React Native | 2023.3 y 2026.3 |
+
+  Los demás IDE de JetBrains, como PyCharm, PhpStorm, GoLand o CLion, están en espera: por ahora el plugin es solo para
+  Android y no se comprueba en ellos. Solo usa la parte común de la plataforma, así que puede funcionar.
 - `adb`, incluido en las Platform-Tools del SDK de Android. El plugin usa el primero que encuentra, en este orden:
   1. La ruta indicada en **Settings → Tools → Dev Toolbelt → ADB**.
   2. La carpeta predeterminada del SDK de Android en tu sistema operativo.
@@ -133,7 +142,7 @@ adb install-multiple base.apk split_config.es.apk
 | «does not answer» al conectar | El dispositivo no está en la red del equipo. Enciende su Wi-Fi y comprueba su dirección IP. |
 | «port ... is closed» al conectar | Activa **Depuración inalámbrica**. Si solo cambió el puerto, el plugin lo busca y lo guarda. |
 | El dispositivo rechaza la conexión | Acepta el aviso en su pantalla o vuelve a emparejarlo en **Pair (Android 11+)**. |
-| No se detecta el paquete de la app | Escríbelo en **Target Package**, o usa **Current App** o **From Device...**. |
+| No se detecta el paquete de la app | Escríbelo en **Target Package**, o usa **Current App** o **From Device...**. **Detect** lee archivos de Gradle y manifiestos de Android, así que no encuentra el paquete de un proyecto de .NET MAUI. |
 | No se envía un texto | El comando `input text` de Android solo admite letras latinas sin acentos, cifras y símbolos comunes. |
 | El modo avión no cambia | El comando necesita Android 9 o posterior. |
 | Se omiten algunos permisos | Android solo permite que `adb` cambie los permisos en tiempo de ejecución. |
@@ -188,5 +197,5 @@ están en inglés.
 Distribuido bajo la [licencia MIT](LICENSE). La versión de JetBrains Marketplace tiene además un
 [acuerdo de usuario](EULA.md), en inglés, con las mismas condiciones.
 
-Android y Android Studio son marcas de Google LLC. IntelliJ IDEA es una marca de JetBrains s.r.o. Este proyecto no está
-afiliado a ninguna de las dos empresas.
+Android y Android Studio son marcas de Google LLC. IntelliJ IDEA, Rider, WebStorm y los demás
+IDE de JetBrains son marcas de JetBrains s.r.o. Este proyecto no está afiliado a ninguna de las dos empresas.
